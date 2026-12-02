@@ -254,6 +254,9 @@ component JournalShell
   derive book = display.horizontalViewportSegments == 2
   derive laptop = display.verticalViewportSegments == 2
   derive wide = display.width >= 900 and not book and not laptop
+  derive leadingLeft = book and rtl ? "env(viewport-segment-left 1 0)" : "0px"
+  derive leadingWidth = book ? (rtl ? "env(viewport-segment-width 1 0)" : "env(viewport-segment-width 0 0)") : "100%"
+  derive controlsTop = laptop ? "env(viewport-segment-top 0 1)" : "0px"
   derive source = match latest { case some(result) => result, case none => journal }
   derive visible = source.goals.filter(goal => (filter == "" or goal.pillar == filter) and (query == "" or goal.title.toLowerCase().includes(query.toLowerCase())))
   derive shown = sortTitle ? sortBy(visible, g => g.title) : visible
@@ -440,7 +443,7 @@ component JournalShell
     main class=Workspace id="journal-shell" testId="journal" width="100%" height="100%" position="relative"
       head title=t("work.heading") robots="noindex"
       if isAccount
-        column width="100%" height="100%"
+        column position="absolute" left=leadingLeft top=controlsTop bottom=0 width=leadingWidth padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" box-sizing="border-box"
           header appearance="none" padding="12px 18px" gap=14 display="flex" align-items="center" background-color="surface.overlay"
             link href=path("journal") testId="back-to-journal"
               text t("work.today")
@@ -509,7 +512,7 @@ component JournalShell
         if wide
           column id="journal-rail" width="14.75rem" position="absolute" top=0 bottom=0 left=0 padding=16 gap=8 background-color="surface.overlay" box-sizing="border-box"
             row gap=8 align-items="center" padding=10
-              image "/assets/daymark.svg" width=28 height=28 alt=""
+              DaymarkGlyph(size=28)
               text t("brand") class=Title font-size="1.3125rem"
             link href=path("journal") class=RailLink
               text t("work.today")
@@ -526,9 +529,9 @@ component JournalShell
             text t("work.plan", count=source.completed, total=source.goals.length) class=Quiet
             view height=7 border-radius=4 background-color="border.subtle" overflow="hidden"
               view height=7 width=`${source.goals.length == 0 ? 0 : source.completed * 100 / source.goals.length}%` background-color="accent.primary" border-radius=4
-        column testId="collection-pane" position="absolute" top=0 left=(book and rtl ? "env(viewport-segment-left 1 0)" : wide ? "236px" : "0px") bottom=(laptop ? "calc(100% - env(viewport-segment-height 0 0))" : "0px") width=(book ? (rtl ? "env(viewport-segment-width 1 0)" : "env(viewport-segment-width 0 0)") : wide ? "calc(100% - 600px)" : "100%") padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" box-sizing="border-box" display=(page == "goal" and not wide and not book and not laptop ? "none" : "flex")
+        column testId="collection-pane" position="absolute" top=0 left=(wide ? "236px" : leadingLeft) bottom=(laptop ? "calc(100% - env(viewport-segment-height 0 0))" : "0px") width=(wide ? "calc(100% - 600px)" : leadingWidth) padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" box-sizing="border-box" display=(page == "goal" and not wide and not book and not laptop ? "none" : "flex")
           header appearance="none" background-color="surface.overlay" display="flex" align-items="center" gap=8 padding="8px 16px"
-            image "/assets/daymark.svg" width=27 height=27 alt=""
+            DaymarkGlyph(size=27)
             text t("work.heading") font-family="Sora" font-size="1.0rem" font-weight=650 flex=1
             if wide
               input type="search" value=query input=search placeholder=t("work.search") aria-label=t("work.search") testId="goal-search" min-width=0
@@ -612,7 +615,7 @@ component JournalShell
               link href=path("account") class=RailLink
                 text t("auth.account")
         if showDetail
-          column testId="inspector-pane" position="absolute" box-sizing="border-box" left=(book ? (rtl ? "env(viewport-segment-left 0 0)" : "env(viewport-segment-left 1 0)") : wide ? "calc(100% - 364px)" : "0px") top=(laptop ? "env(viewport-segment-top 0 1)" : "0px") bottom=0 width=(book ? (rtl ? "env(viewport-segment-width 0 0)" : "env(viewport-segment-width 1 0)") : wide ? "364px" : "100%") background-color="surface.raised" padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" border-width=1 border-style="solid" border-color="border.subtle" backdrop-filter="blur(16px)"
+          column testId="inspector-pane" position="absolute" box-sizing="border-box" left=(book ? (rtl ? "env(viewport-segment-left 0 0)" : "env(viewport-segment-left 1 0)") : wide ? "calc(100% - 364px)" : "0px") top=controlsTop bottom=0 width=(book ? (rtl ? "env(viewport-segment-width 0 0)" : "env(viewport-segment-width 1 0)") : wide ? "364px" : "100%") background-color="surface.raised" padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" border-width=1 border-style="solid" border-color="border.subtle" backdrop-filter="blur(16px)"
             header appearance="none" display="flex" flex-wrap="wrap" align-items="center" padding="10px 14px" gap=10
               if page == "goal" and not book and not wide
                 link href=path("journal") testId="goal-back"
@@ -683,6 +686,16 @@ component JournalShell
           text t("account.reset")
         button commandfor="reset-dialog" command="close"
           text t("work.cancel")
+
+component DaymarkGlyph
+  props
+    size: number
+  view
+    svg width=size height=size viewBox="0 0 72 72" aria-hidden="true" flex-shrink=0
+      rect x=1 y=1 width=70 height=70 rx=19 fill="panel.dark"
+      path d="M16 45a21 21 0 0 1 42 0" fill="none" stroke="chart.series1" stroke-width=5.5 stroke-linecap="round"
+      path d="M24 46h24M32 54h8" fill="none" stroke="chart.series2" stroke-width=4 stroke-linecap="round"
+      circle cx=36 cy=34 r=4 fill="chart.series4"
 
 component PillarScore
   props
