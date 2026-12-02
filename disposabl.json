@@ -1,0 +1,13 @@
+{
+  "platforms": [
+    "web",
+    "android",
+    "ios"
+  ],
+  "features": [
+    "authentication"
+  ],
+  "appSlug": "resolutions-v2-with-sol",
+  "serviceOrigin": "https://www.disposabl.dev",
+  "apiOrigin": "https://resolutions-v2-with-sol.disposabl.xyz"
+}
