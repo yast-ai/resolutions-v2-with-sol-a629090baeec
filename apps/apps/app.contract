@@ -250,6 +250,7 @@ component JournalShell
   resource journal = readJournal(signedIn, today) as shape Journal else empty()
   derive authBusy = pending(login) or pending(googleSignIn)
   derive isAccount = page == "account" or page == "deletion" or page == "credentials" or page == "consent"
+  derive rtl = language.resolvedLocale.startsWith("ar")
   derive book = display.horizontalViewportSegments == 2
   derive laptop = display.verticalViewportSegments == 2
   derive wide = display.width >= 900 and not book and not laptop
@@ -258,6 +259,7 @@ component JournalShell
   derive shown = sortTitle ? sortBy(visible, g => g.title) : visible
   derive selected = id != "" ? id : active != "" ? active : match first(shown) { case some(g) => g.id, case none => "" }
   derive focus = first(source.goals.filter(g => g.id == selected))
+  derive nextGoal = first(source.goals.filter(g => not g.done))
   derive showDetail = page == "goal" or wide or book or laptop
   derive busy = pending(saved)
   derive canWrite = ready and not busy and not pending(removal) and source.ready and source.error == ""
@@ -403,7 +405,7 @@ component JournalShell
         haptic("selection")
       outcome = ""
       replay = kind
-      let stamp = `${source.device}-${floor(language.epochAtZero + performanceNow())}-${sequence}`
+      let stamp = `${source.device}-${(language.epochAtZero + performanceNow()).toFixed(0)}-${sequence.toFixed(0)}`
       sequence = sequence + 1
       let stableId = kind == "goal" and key == "" ? `goal-${stamp}` : key
       let stableMarker = kind == "milestone" and marker == "" ? `marker-${stamp}` : marker
@@ -413,7 +415,7 @@ component JournalShell
       operationNote = note
       operationPillar = pillar
       operationDone = done
-      send saved = changeJournal(signedIn, kind, key, marker, title, note, pillar, done, formatDate(language.epochAtZero + performanceNow(), language.utcOffset, "iso"))
+      send saved = changeJournal(signedIn, kind, stableId, stableMarker, title, note, pillar, done, formatDate(language.epochAtZero + performanceNow(), language.utcOffset, "iso"))
   action retrySave
     write(replay, operationId, operationMarker, operationTitle, operationNote, operationPillar, operationDone)
   action updated
@@ -524,7 +526,7 @@ component JournalShell
             text t("work.plan", count=source.completed, total=source.goals.length) class=Quiet
             view height=7 border-radius=4 background-color="border.subtle" overflow="hidden"
               view height=7 width=`${source.goals.length == 0 ? 0 : source.completed * 100 / source.goals.length}%` background-color="accent.primary" border-radius=4
-        column testId="collection-pane" position="absolute" top=0 left=(wide ? "236px" : "0px") bottom=(laptop ? "calc(100% - env(viewport-segment-height 0 0))" : "0px") width=(book ? "env(viewport-segment-width 0 0)" : wide ? "calc(100% - 600px)" : "100%") padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" box-sizing="border-box" display=(page == "goal" and not wide and not book and not laptop ? "none" : "flex")
+        column testId="collection-pane" position="absolute" top=0 left=(book and rtl ? "env(viewport-segment-left 1 0)" : wide ? "236px" : "0px") bottom=(laptop ? "calc(100% - env(viewport-segment-height 0 0))" : "0px") width=(book ? (rtl ? "env(viewport-segment-width 1 0)" : "env(viewport-segment-width 0 0)") : wide ? "calc(100% - 600px)" : "100%") padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" box-sizing="border-box" display=(page == "goal" and not wide and not book and not laptop ? "none" : "flex")
           header appearance="none" background-color="surface.overlay" display="flex" align-items="center" gap=8 padding="8px 16px"
             image "/assets/daymark.svg" width=27 height=27 alt=""
             text t("work.heading") font-family="Sora" font-size="1.0rem" font-weight=650 flex=1
@@ -553,6 +555,19 @@ component JournalShell
                     PillarScore(pillar="health", score=source.health)
                     PillarScore(pillar="wealth", score=source.wealth)
                     PillarScore(pillar="relationships", score=source.relationships)
+                if page != "momentum" and not laptop
+                  match nextGoal
+                    case some(next)
+                      row id="next-checkin" class=Tonal align-items="center" gap=12 flex-wrap="wrap"
+                        view id="next-checkin-orb" width=9 height=9 border-radius=5 flex-shrink=0 background-color=pillarColor(next.pillar)
+                        column flex=1 min-width=0 gap=3
+                          text t("work.next") font-size="0.75rem" class=Quiet
+                          text next.title font-weight=700
+                        button press=write("check", next.id, "", "", "", "", true) buttonStyle="bordered-prominent" disabled=(not canWrite) testId="next-check"
+                          text t("work.check")
+                    case none
+                      if source.goals.length > 0
+                        text t("work.allDone") role="status" class=Quiet
                 if wide
                   KpiStrip(data=source)
                 if wide or page == "momentum" or laptop
@@ -576,7 +591,8 @@ component JournalShell
                         button press=clearFilters
                           text t("work.clearSearch")
                   for g in shown key=g.id
-                    row gap=12 align-items="center" class=Tonal testId=`goal-${g.id}` border-width=1 border-style="solid" border-color=(selected == g.id and showDetail ? "accent.primary" : "border.subtle")
+                    row gap=10 align-items="center" class=Tonal testId=`goal-${g.id}` border-width=1 border-style="solid" border-color=(selected == g.id and showDetail ? "accent.primary" : "border.subtle")
+                      view width=7 height=7 flex-shrink=0 border-radius=4 background-color=pillarColor(g.pillar)
                       if wide or book
                         button appearance="none" press=selectGoal(g.id) flex=1 min-width=0 text-align="start" aria-pressed=(selected == g.id)
                           GoalLabel(goal=g)
@@ -596,8 +612,8 @@ component JournalShell
               link href=path("account") class=RailLink
                 text t("auth.account")
         if showDetail
-          column testId="inspector-pane" position="absolute" box-sizing="border-box" left=(book ? "env(viewport-segment-left 1 0)" : wide ? "calc(100% - 364px)" : "0px") top=(laptop ? "env(viewport-segment-top 0 1)" : "0px") bottom=0 width=(book ? "env(viewport-segment-width 1 0)" : wide ? "364px" : "100%") background-color="surface.raised" padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" border-width=1 border-style="solid" border-color="border.subtle" backdrop-filter="blur(16px)"
-            header appearance="none" display="flex" align-items="center" padding="10px 14px" gap=10
+          column testId="inspector-pane" position="absolute" box-sizing="border-box" left=(book ? (rtl ? "env(viewport-segment-left 0 0)" : "env(viewport-segment-left 1 0)") : wide ? "calc(100% - 364px)" : "0px") top=(laptop ? "env(viewport-segment-top 0 1)" : "0px") bottom=0 width=(book ? (rtl ? "env(viewport-segment-width 0 0)" : "env(viewport-segment-width 1 0)") : wide ? "364px" : "100%") background-color="surface.raised" padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" border-width=1 border-style="solid" border-color="border.subtle" backdrop-filter="blur(16px)"
+            header appearance="none" display="flex" flex-wrap="wrap" align-items="center" padding="10px 14px" gap=10
               if page == "goal" and not book and not wide
                 link href=path("journal") testId="goal-back"
                   text t("work.today")
@@ -611,7 +627,7 @@ component JournalShell
                         text g.title
                 match focus
                   case some(g)
-                    text pillarName(g.pillar) class=Quiet font-family="Martian Mono"
+                    text pillarName(g.pillar) id="inspector-pillar" class=Quiet font-family="Martian Mono"
                     h2 class=Title font-size="1.4375rem"
                       text g.title
                     if g.note != ""
@@ -769,7 +785,7 @@ component Ring
         circle cx=60 cy=60 r=49 fill="none" stroke="border.subtle" stroke-width=8
         circle cx=60 cy=60 r=49 fill="none" stroke=tone stroke-width=8 stroke-linecap="round" stroke-dasharray=`${max(0.01, percent * 3.079)} 308` transform="rotate(-90 60 60)"
       row position="absolute" inset=0 justify-content="center" align-items="center"
-        text `${percent}%` font-family="Sora" font-size=(diameter > 100 ? "1.875rem" : "1rem") font-weight=700 font-variant-numeric="tabular-nums"
+        text `${percent}%` font-family="Sora" font-size=(diameter > 100 ? "min(-exact-title1, 40px)" : "min(-exact-body, 23px)") font-weight=700 font-variant-numeric="tabular-nums"
 
 component TryToday
   props
