@@ -143,7 +143,11 @@ const webReturn = httpAction(async (ctx) => {
 
 const notFound = httpAction(async () => reply({ error: "NOT_FOUND" }, 404));
 
-export function createHttp(config: PlatformSelection = platform, authorizeSandbox?: SandboxAuthorization, publicPricing = false) {
+export function createHttp(
+  config: PlatformSelection = platform,
+  authorizeSandbox?: SandboxAuthorization,
+  options: { publicPricing?: boolean; spaFallback?: boolean } = {},
+) {
   const http = httpRouter();
   if (config.authentication && config.web) {
     http.route({ path: "/api/auth/web", method: "POST", handler: session });
@@ -185,7 +189,7 @@ export function createHttp(config: PlatformSelection = platform, authorizeSandbo
     ["/api-keys", "/dashboard/api-keys", config.credentials],
     ["/pricing", "/dashboard/billing", config.web && config.payments],
   ] as const) {
-    if (previous === "/pricing" && publicPricing) continue;
+    if (previous === "/pricing" && options.publicPricing) continue;
     const handler = enabled ? httpAction(async (_ctx, request) => new Response(null, {
       status: 302,
       headers: { ...privateHeaders, Location: path + new URL(request.url).search },
@@ -199,7 +203,7 @@ export function createHttp(config: PlatformSelection = platform, authorizeSandbo
   if (!config.authentication || !config.web) {
     http.route({ path: "/.exact/auth/callback", method: "GET", handler: notFound });
   }
-  if (config.web) registerStaticRoutes(http, components.staticHosting);
+  if (config.web) registerStaticRoutes(http, components.staticHosting, { spaFallback: options.spaFallback });
   return http;
 }
 

@@ -2,11 +2,11 @@ import { httpCookies } from "@convex-dev/auth/ssr";
 import { ConvexError } from "convex/values";
 import { createHttp } from "@disposabl-kit/server/http.ts";
 import { cookieName, isAppRequest, readBody, reply, requestClient } from "../../disposabl-kit/server/requests";
-import { api, internal } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import type { Change } from "../../../apps/apps/journal";
 
-const http = createHttp(undefined, undefined, true);
+const http = createHttp(undefined, undefined, { publicPricing: true, spaFallback: false });
 const journal = httpAction(async (ctx, request) => {
   const web = new URL(request.url).pathname.endsWith("/web");
   if (!isAppRequest(request, web)) return reply({ error: "FORBIDDEN" }, 403);
@@ -39,6 +39,30 @@ const journal = httpAction(async (ctx, request) => {
   }
 });
 
+// Exact builds private client routes into the journal shell. Serve that shell
+// only for actual journal URLs, so unknown public URLs return an HTTP 404.
+const shell = httpAction(async (ctx, request) => {
+  const pathname = new URL(request.url).pathname;
+  if (pathname.startsWith("/journal/goal/") && !/^\/journal\/goal\/[a-zA-Z0-9-]{1,80}$/.test(pathname)) {
+    return new Response("Not found", { status: 404 });
+  }
+  const asset = await ctx.runQuery(components.staticHosting.lib.resolveAssetForHttp, {
+    path: "/shell.html",
+    spaFallback: false,
+  });
+  const stored = asset?.appStorageId ? await ctx.storage.get(asset.appStorageId) : null;
+  const upstream = asset?.storageUrl && !stored ? await fetch(asset.storageUrl).catch(() => null) : null;
+  const body = stored ?? (upstream?.ok ? upstream.body : null);
+  if (!body) return new Response("Daymark is preparing the journal.", { status: 503 });
+  return new Response(body, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+});
+
+for (const path of ["/journal", "/journal/momentum", "/journal/account", "/delete-account"]) {
+  http.route({ path, method: "GET", handler: shell });
+}
+http.route({ pathPrefix: "/journal/goal/", method: "GET", handler: shell });
 http.route({ path: "/api/journal/web", method: "POST", handler: journal });
 http.route({ path: "/api/journal/native", method: "POST", handler: journal });
 http.route({ path: "/llms.txt", method: "GET", handler: httpAction(async (_ctx, request) =>

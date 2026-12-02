@@ -225,3 +225,42 @@ html{text-size-adjust:100%;scroll-behavior:smooth}
  #journal-shell #journal-kpis>div:last-child{border-inline-end:0}
  #journal-shell #journal-intro{padding-block:10px!important}
 }
+/* The journal repeats the dawn lighting and orbit marks from the front door. */
+#daymark-site #hero-title>span{padding-block-end:.06em}
+#journal-shell #journal-intro{
+  isolation:isolate;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 87% -18%,light-dark(#efddf8,#593e58),transparent 66%),
+    radial-gradient(ellipse at 106% 98%,light-dark(#d9f0f6,#254a5d),transparent 61%),
+    light-dark(#f9f8ff,#202943)
+}
+#journal-shell #journal-intro::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,light-dark(#6a4d801c,#d3c1fb19) 0 1px,transparent 1px 32px),
+    repeating-linear-gradient(0deg,light-dark(#6a4d801c,#d3c1fb19) 0 1px,transparent 1px 32px);
+  mask-image:linear-gradient(95deg,transparent 12%,#000 75%,#0000)
+}
+#journal-shell #pillar-rings{position:relative}
+#journal-shell #pillar-rings::before,#journal-shell #pillar-rings::after{
+  content:"";position:absolute;pointer-events:none;inset:4% 0 14%;border-radius:50%;border:1px solid light-dark(#8b5bae43,#ddacf146);transform:rotate(-9deg)
+}
+#journal-shell #pillar-rings::after{inset:9% 6% 18%;transform:rotate(8deg);border-color:light-dark(#327f8847,#8de1ef4a)}
+#journal-shell #pillar-rings svg circle:nth-child(2){transition:stroke-dasharray .36s cubic-bezier(.2,.9,.28,1)}
+#journal-shell #next-checkin{
+  isolation:isolate;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 4% 22%,light-dark(#f8daea,#4d3450),transparent 59%),light-dark(#fbf7ff,#283248);
+  border:1px solid light-dark(#d6b6d6,#654d6c);border-inline-start:3px solid var(--accent);
+  box-shadow:0 1px 1px #10132726,0 11px 26px -17px #211522aa
+}
+#journal-shell #next-checkin-orb{box-shadow:0 0 0 5px light-dark(#ab496521,#ff97aa2c),0 0 12px light-dark(#ab496547,#ff97aa45)}
+#journal-shell #next-checkin [data-testid=next-check]{transition:transform .2s ease,box-shadow .2s ease}
+#journal-shell #next-checkin [data-testid=next-check]:hover{box-shadow:0 4px 18px -7px #ff9c9fc9}
+#journal-shell #next-checkin [data-testid=next-check]:active{transform:scale(.96)}
+#journal-shell [data-testid=inspector-pane]{
+  background-image:radial-gradient(ellipse at 106% 0%,light-dark(#ebd9f8,#3c3254),transparent 55%),
+    radial-gradient(ellipse at 107% 100%,light-dark(#e0f5f7,#233a51),transparent 45%);
+  border-inline-start:1px solid light-dark(#c1b9db,#4d4d68)
+}
+#journal-shell [data-testid=inspector-pane] [data-testid=save-status]{border-top:1px dashed var(--line);padding-top:12px}
+@media(prefers-reduced-motion:reduce){
+ #journal-shell :is(#pillar-rings circle,#next-checkin [data-testid=next-check]){transition:none;transform:none}
+}
