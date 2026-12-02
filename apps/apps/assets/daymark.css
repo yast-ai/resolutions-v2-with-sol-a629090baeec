@@ -262,5 +262,5 @@ html{text-size-adjust:100%;scroll-behavior:smooth}
 }
 #journal-shell [data-testid=inspector-pane] [data-testid=save-status]{border-top:1px dashed var(--line);padding-top:12px}
 @media(prefers-reduced-motion:reduce){
- #journal-shell :is(#pillar-rings circle,#next-checkin [data-testid=next-check]){transition:none;transform:none}
+ #journal-shell :is(#pillar-rings circle,#next-checkin [data-testid=next-check]){transition:none!important;transform:none!important}
 }
