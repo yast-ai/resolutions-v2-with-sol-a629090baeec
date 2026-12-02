@@ -4,5 +4,8 @@
   "workspaces": [
     "backend",
     "disposabl-kit"
-  ]
+  ],
+  "patchedDependencies": {
+    "@convex-dev/auth@2.1.0": "patches/@convex-dev%2Fauth@2.1.0.patch"
+  }
 }

@@ -1,0 +1,16 @@
+# Daymark
+
+> A free 2027 resolution journal for Health, Wealth, and Relationships.
+
+Mark daily check-ins, review the past seven days, and track milestones in a
+journal that works on web, Android, and iOS. A free account syncs the journal
+across supported devices. The public home page has a local daily check-in.
+
+## Guide
+
+- [Getting started](https://resolutions-v2-with-sol.disposabl.xyz/docs)
+- [Web](https://resolutions-v2-with-sol.disposabl.xyz/docs/web)
+- [Android](https://resolutions-v2-with-sol.disposabl.xyz/docs/android)
+- [iOS](https://resolutions-v2-with-sol.disposabl.xyz/docs/ios)
+- [Pricing](https://resolutions-v2-with-sol.disposabl.xyz/pricing)
+- [Privacy](https://resolutions-v2-with-sol.disposabl.xyz/privacy)

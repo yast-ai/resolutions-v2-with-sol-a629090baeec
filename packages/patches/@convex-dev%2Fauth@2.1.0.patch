@@ -1,0 +1,64 @@
+diff --git a/dist/components/password/_generated/component.d.ts b/dist/components/password/_generated/component.d.ts
+index 803786467e1a758891a595e10a1a0187cd255625..70c93a79c0f25968ded17f2705ce7eb8cd6b6e3b 100644
+--- a/dist/components/password/_generated/component.d.ts
++++ b/dist/components/password/_generated/component.d.ts
+@@ -20,6 +20,7 @@ import type { FunctionReference } from "convex/server";
+  */
+ export type ComponentApi<Name extends string | undefined = string | undefined> = {
+     public: {
++        deletePassword: FunctionReference<"mutation", "internal", { userId: string }, null, Name>;
+         _internal_dangerous_setPassword: FunctionReference<"mutation", "internal", {
+             minimumLength: number;
+             password: string;
+diff --git a/dist/components/password/public.js b/dist/components/password/public.js
+index 13db126af33479a8c4bcb7ab2dce58f702aaf240..ee19527199c160bdfc3145fb5022cfab45bfa2e7 100644
+--- a/dist/components/password/public.js
++++ b/dist/components/password/public.js
+@@ -129,4 +129,14 @@ function passwordByUserId(ctx, userId) {
+         .withIndex("by_userId", (q) => q.eq("userId", userId))
+         .unique();
+ }
++/** Erase a password when its owning app permanently deletes the user. */
++export const deletePassword = mutation({
++    args: { userId: v.string() },
++    returns: v.null(),
++    handler: async (ctx, { userId }) => {
++        const password = await passwordByUserId(ctx, userId);
++        if (password !== null) await ctx.db.delete("passwords", password._id);
++        return null;
++    },
++});
+ //# sourceMappingURL=public.js.map
+\ No newline at end of file
+diff --git a/dist/internal-types/components/password/_generated/component.d.ts b/dist/internal-types/components/password/_generated/component.d.ts
+index 803786467e1a758891a595e10a1a0187cd255625..70c93a79c0f25968ded17f2705ce7eb8cd6b6e3b 100644
+--- a/dist/internal-types/components/password/_generated/component.d.ts
++++ b/dist/internal-types/components/password/_generated/component.d.ts
+@@ -20,6 +20,7 @@ import type { FunctionReference } from "convex/server";
+  */
+ export type ComponentApi<Name extends string | undefined = string | undefined> = {
+     public: {
++        deletePassword: FunctionReference<"mutation", "internal", { userId: string }, null, Name>;
+         _internal_dangerous_setPassword: FunctionReference<"mutation", "internal", {
+             minimumLength: number;
+             password: string;
+diff --git a/src/components/password/public.ts b/src/components/password/public.ts
+index 672f9072e3b77e796fdb847cade613727d0c0e09..50a700472ae0d95f2b6041e1a2962311b822762d 100644
+--- a/src/components/password/public.ts
++++ b/src/components/password/public.ts
+@@ -169,3 +169,15 @@ function passwordByUserId(
+     .withIndex("by_userId", (q) => q.eq("userId", userId))
+     .unique();
+ }
++
++
++/** Erase a password when its owning app permanently deletes the user. */
++export const deletePassword = mutation({
++  args: { userId: v.string() },
++  returns: v.null(),
++  handler: async (ctx, { userId }) => {
++    const password = await passwordByUserId(ctx, userId);
++    if (password !== null) await ctx.db.delete("passwords", password._id);
++    return null;
++  },
++});

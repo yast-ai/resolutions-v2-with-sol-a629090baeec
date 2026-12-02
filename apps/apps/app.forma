@@ -1,0 +1,30 @@
+forma brand
+
+theme
+  surface.ground = light-dark(#f5f7ff, #151c30)
+  surface.raised = light-dark(#ffffff, #202943)
+  surface.overlay = light-dark(#edf1ff, #27324d)
+  surface.sunken = light-dark(#e3e8f7, #101728)
+  border.subtle = light-dark(#d7ddec, #35415c)
+  border.strong = light-dark(#9ca9bf, #5d6d90)
+  ink.primary = light-dark(#1b2338, #f6f4ff) pair=surface.ground
+  ink.secondary = light-dark(#4f5c76, #b6c3da) pair=surface.ground
+  accent.primary = light-dark(#a93349, #ff8c91)
+  accent.secondary = light-dark(#006962, #79e2dc)
+  accent.glow = #af4263 scheme=fixed
+  state.success = light-dark(#07655a, #75e0c1)
+  state.warning = light-dark(#824400, #ffc880)
+  state.danger = light-dark(#a02844, #ff9caf)
+  state.info = light-dark(#315a98, #acc8ff)
+  chart.series1 = #ff9a91 scheme=fixed
+  chart.series2 = #79e2dc scheme=fixed
+  chart.series3 = #b6a0fb scheme=fixed
+  chart.series4 = #ffcc87 scheme=fixed
+  panel.dark = #192139 scheme=fixed
+  ink.on-panel = #f7f3ff scheme=fixed
+  ink.on-accent = #20182b scheme=fixed
+  shadow.ambient = #121528 scheme=fixed
+  shadow.key = #231725 scheme=fixed
+  pillar.health = light-dark(#aa3852, #ff9a91)
+  pillar.wealth = light-dark(#006962, #79e2dc)
+  pillar.relationships = light-dark(#6048aa, #b6a0fb)

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /journal
+Disallow: /delete-account
+Disallow: /dashboard/
+Disallow: /api/
+Disallow: /consent
+Sitemap: https://resolutions-v2-with-sol.disposabl.xyz/sitemap.xml

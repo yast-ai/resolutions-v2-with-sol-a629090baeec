@@ -7,7 +7,7 @@ import { parseEnv } from "node:util";
 
 const root = resolve(import.meta.dir, "..");
 const hostname = "127.0.0.1";
-const webActions = new Set(["/api/auth/web", "/api/platform/web", "/api/billing/web"]);
+const webActions = new Set(["/api/auth/web", "/api/platform/web", "/api/journal/web", "/api/billing/web"]);
 
 async function localEnv(dir) {
   const file = Bun.file(resolve(root, dir, ".env.local"));

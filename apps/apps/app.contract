@@ -1,12 +1,51 @@
-// Apps: the view. app.ts answers what it asks for. Colours, fonts,
-// sizes and the safe area are left unsaid, so each platform supplies its own:
-// the header is the navigation bar, its heading the title, its button a bar item.
-use ConvexLive from "@exact/convex"
 use storeUpdateStatus, openStorePage, StoreUpdateStatus from "@exact/store-update"
 use startStoreUpdate, completeStoreUpdate, StoreUpdateResult from "@exact/store-update/android"
 
+font "Sora" = "assets/fonts/Sora.ttf"
+font "Hanken Grotesk" = "assets/fonts/HankenGrotesk.ttf"
+font "Martian Mono" = "assets/fonts/MartianMono.ttf"
+
+routes nav
+  home "/" render=build
+  journal "/journal"
+  goal "/journal/goal/:id"
+  momentum "/journal/momentum"
+  account "/journal/account"
+  deletion "/delete-account"
+  credentials "/dashboard/api-keys"
+  consent "/consent"
+  pricing "/pricing" render=build
+  docs "/docs" render=build
+  webGuide "/docs/web" render=build
+  iosGuide "/docs/ios" render=build
+  androidGuide "/docs/android" render=build
+  compare "/compare/habit-apps" render=build
+  changelog "/changelog" render=build
+  privacy "/privacy" render=build
+  notfound render=build
+
+shape Device
+  platform: string
+
+shape Window
+  width: number
+  horizontalViewportSegments: number
+  verticalViewportSegments: number
+  prefersReducedMotion: bool
+
+shape AuthReply
+  signedIn: bool
+  name: string
+  google: bool
+  error: string
+
+shape ActionReply
+  error: string
+
 shape Language
   resolvedLocale: string
+  epochAtZero: number
+  utcOffset: number
 
 shape LanguageChoice
   tag: string
@@ -18,42 +57,12 @@ shape Languages
 shape Ok
   ok: bool
 
-shape AuthReply
-  signedIn: bool
-  name: string
-  google: bool
-  error: string
-
-shape ActionReply
-  error: string
-
-shape Billing
-  mode: string
-  web: bool
-  monthlyActive: bool
-  planId: option<string>
-  managedOnWeb: bool
-  credits: option<number>
-  monthlyAmount: number
-  monthlyCredits: number
-  topupAmount: number
-  topupCredits: number
-
-shape Checkout
-  url: string
-
-shape AppFeatures
-  ready: bool
-  authentication: bool
-  payments: bool
-  credentials: bool
-  consent: bool
-
 shape Consent
   client: string
   destination: string
   userCode: string
   scopes: string[]
+
 shape Connection
   id: string
   name: string
@@ -69,18 +78,42 @@ fn scopeLabel(scope: string): string = (
   scope == "read" ? t("mcp.read") : scope == "write" ? t("mcp.write") : scope
 )
 
-routes nav
-  home "/"
-    pricing "/dashboard/billing"
-  consent "/consent"
-  credentials "/dashboard/api-keys"
+component Daymark
+  state marks = [] persist
+  state now = 0
+  resource clock = exactTime() as shape Language
+  derive today = formatDate(clock.epochAtZero + now, clock.utcOffset, "iso")
+  resource streak = streakLength(marks, today) as shape number
+  task tick mount
+    every(60000, step)
+  action step
+    now = performanceNow()
+  action toggleMark
+    let next = performanceNow()
+    now = next
+    let day = formatDate(clock.epochAtZero + next, clock.utcOffset, "iso")
+    if marks.includes(day)
+      marks = marks.filter(mark => mark != day)
+    else
+      marks = marks.concat([day])
+  resource device = exactPage() as shape Device
+  derive native = device.platform != "" and device.platform != "web"
+  derive entry = top(nav)
+  action follow(url: string)
+    nav = go(nav, url)
+  view
+    view navigationKey=`${entry.id}` navigate=follow testId="root" width="100%" height="100%"
+      if native or entry.name == "journal" or entry.name == "goal" or entry.name == "momentum" or entry.name == "account" or entry.name == "deletion" or entry.name == "credentials" or entry.name == "consent"
+        view navigationKey=`${entry.id}` navigationBar="none" width="100%" height="100%"
+          JournalShell(page=entry.name, id=entry.params.id, request=searchParam(entry, "request"), native=native)
+      else
+        scroll document id="daymark-document" height="100%" width="100%" navigationKey=`${entry.id}`
+          if entry.name == "home"
+            SiteHome(marked=marks.includes(today), streak=streak, toggleMark=toggleMark)
+          else
+            PublicPage(page=entry.name)
 
-style LanguagePanel
-  padding=12 gap=4 border-radius=14
-  background-color="-exact-secondary-background"
 
-// Exact checks literal t() keys at compile time. Map the codes from auth.ts
-// here so new errors get a localized message and unknown codes fall back safely.
 fn authErrorText(code: string): string = (
   code == "session-check" ? t("auth.error.sessionCheck") :
   code == "session-update" ? t("auth.error.sessionUpdate") :
@@ -100,207 +133,1097 @@ fn authErrorText(code: string): string = (
   t("auth.error.signIn")
 )
 
-component Apps
+
+
+shape Marker
+  id: string
+  title: string
+  done: bool
+
+shape Goal
+  id: string
+  title: string
+  note: string
+  pillar: string
+  done: bool
+  total: number
+  markers: Marker[]
+
+shape Day
+  id: string
+  label: string
+  total: number
+  height: number
+
+shape Journal
+  ready: bool
+  error: string
+  today: string
+  goals: Goal[]
+  week: Day[]
+  health: number
+  wealth: number
+  relationships: number
+  completed: number
+  weekly: number
+  reached: number
+  device: string
+  todayPlot: string
+  weekPlot: string
+  goalsPlot: string
+  milestonesPlot: string
+
+fn pillarName(pillar: string): string = pillar == "health" ? t("pill.health") : pillar == "wealth" ? t("pill.wealth") : t("pill.relations")
+fn pillarColor(pillar: string): string = pillar == "health" ? "pillar.health" : pillar == "wealth" ? "pillar.wealth" : "pillar.relationships"
+
+style Sheet
+  background-color="surface.raised" border-color="border.subtle" border-width=1 border-style="solid" border-radius=23 padding=16 gap=12
+
+style Tonal
+  background-color="surface.overlay" border-radius=18 padding=12 gap=5
+
+style Quiet
+  font-size="0.875rem" color="ink.secondary"
+
+style RailLink
+  color="ink.primary" padding="7px 12px" min-height=38 border-radius=12
+  :hover
+    background-color="surface.overlay"
+
+style Title
+  font-family="Sora" font-weight=650 letter-spacing="-0.035em" color="ink.primary"
+
+style Workspace
+  font-family="Hanken Grotesk" color="ink.primary" background-color="surface.ground"
+
+component JournalShell
+  props
+    page: string
+    id: string
+    request: string
+    native: bool
+  resource display = exactViewport() as shape Window
   resource language = exactTime() as shape Language
   resource localeList = locales() as shape Languages
-  derive languages = localeList.choices
-  derive languageName = match first(languages.filter(choice => choice.tag == language.resolvedLocale)) {
-    case some(choice) => choice.label,
-    case none => language.resolvedLocale
-  }
-  resource live = live() as shape ConvexLive else empty(status="connecting")
-  mutation checkedSession as shape AuthReply then sessionChecked
-  mutation changedSession as shape AuthReply then sessionChanged
-  mutation googleBrowser as shape ActionReply then googleBrowserFinished
-  state authReady = false
-  state authAttempted = false
   state signedIn = false
-  state account = ""
-  state googleAvailable = false
-  state authError = ""
+  state ready = false
+  state attempted = false
+  state name = ""
+  state google = false
+  state creating = false
   state username = ""
   state password = ""
-  state creating = false
-  derive authChanging = pending(changedSession) or pending(googleBrowser)
-  derive authBusy = authChanging or pending(checkedSession)
-  // An OTA starts a fresh data module. Wait for its socket before issuing a query.
-  resource appFeatures = loadAppFeatures(live.rev) when live.status == "open" or live.status == "ready" as shape AppFeatures else empty()
-  state liked = false
-  state waited = 0
-  state wait = 1
-  task restore when appFeatures.authentication and not authAttempted
-    after(1, checkSession)
-  task disableAuth when appFeatures.ready and not appFeatures.authentication and authAttempted
-    after(1, resetAuth)
-  task renew when appFeatures.authentication and authReady and not authChanging
-    every(30000, checkSession)
-  task reconnect when live.status == "closed"
-    every(1000, retry)
-  task recovered when live.status == "ready" and wait > 1
-    after(1000, resetWait)
-  action chooseLanguage(locale: string)
-    setLocale(locale)
-  action checkSession
-    if appFeatures.authentication and not authBusy
-      authAttempted = true
-      send checkedSession = restoreSession()
-  action resetAuth
-    authAttempted = false
-    authReady = false
-    signedIn = false
-    password = ""
-  action sessionChecked
-    if not appFeatures.ready or appFeatures.authentication
-      match checkedSession
-        case some(result)
-          if result.error == ""
-            authReady = true
-            signedIn = result.signedIn
-            account = result.name
-            googleAvailable = result.google
-            authError = ""
-          else if not authReady
-            authError = result.error
-        case none
-          authError = "session-check"
-  action sessionChanged
-    if not appFeatures.ready or appFeatures.authentication
-      match changedSession
-        case some(result)
-          authError = result.error
-          if result.error == ""
-            signedIn = result.signedIn
-            account = result.name
-            googleAvailable = result.google
-            username = ""
-            creating = false
-        case none
-          authError = "session-update"
-  action editUsername(value: string)
+  state authError = ""
+  state deleted = false
+  state latest: option<Journal> = none
+  state sequence = 0
+  state active = ""
+  state filter = ""
+  state query = ""
+  state sortTitle = false
+  state editId = ""
+  state editTitle = ""
+  state editNote = ""
+  state editPillar = "health"
+  state markerTitle = ""
+  state outcome = ""
+  state replay = ""
+  state operationId = ""
+  state operationMarker = ""
+  state operationTitle = ""
+  state operationNote = ""
+  state operationPillar = ""
+  state operationDone = false
+  mutation login as shape AuthReply then loginDone
+  mutation googleSignIn as shape ActionReply then browserDone
+  mutation removal as shape ActionReply then removed
+  mutation saved as shape Journal then updated
+  state clockNow = 0
+  derive today = formatDate(language.epochAtZero + clockNow, language.utcOffset, "iso")
+  task clockTick mount
+    every(60000, stepClock)
+  action stepClock
+    let before = today
+    clockNow = performanceNow()
+    if before != formatDate(language.epochAtZero + performanceNow(), language.utcOffset, "iso")
+      latest = none
+  resource journal = readJournal(signedIn, today) as shape Journal else empty()
+  derive authBusy = pending(login) or pending(googleSignIn)
+  derive isAccount = page == "account" or page == "deletion" or page == "credentials" or page == "consent"
+  derive book = display.horizontalViewportSegments == 2
+  derive laptop = display.verticalViewportSegments == 2
+  derive wide = display.width >= 900 and not book and not laptop
+  derive source = match latest { case some(result) => result, case none => journal }
+  derive visible = source.goals.filter(goal => (filter == "" or goal.pillar == filter) and (query == "" or goal.title.toLowerCase().includes(query.toLowerCase())))
+  derive shown = sortTitle ? sortBy(visible, g => g.title) : visible
+  derive selected = id != "" ? id : active != "" ? active : match first(shown) { case some(g) => g.id, case none => "" }
+  derive focus = first(source.goals.filter(g => g.id == selected))
+  derive showDetail = page == "goal" or wide or book or laptop
+  derive busy = pending(saved)
+  derive canWrite = ready and not busy and not pending(removal) and source.ready and source.error == ""
+  derive status = pending(journal) and not source.ready ? "loading" : failed(journal) or source.error != "" ? "error" : "ready"
+
+  task restore when not attempted
+    after(1, restore)
+  action restore
+    attempted = true
+    send login = restoreSession()
+  action loginDone
+    match login
+      case some(reply)
+        ready = true
+        authError = reply.error
+        if reply.error == "" and signedIn != reply.signedIn
+          latest = none
+          active = ""
+          outcome = ""
+        if reply.error == ""
+          signedIn = reply.signedIn
+          name = reply.name
+          google = reply.google
+          creating = false
+          username = ""
+          password = ""
+          if reply.signedIn
+            deleted = false
+      case none
+        ready = true
+        authError = "session-check"
+  action typeUsername(value: string)
     username = value
-  action editPassword(value: string)
+  action typePassword(value: string)
     password = value
   action toggleCreate
     creating = not creating
     authError = ""
-    password = ""
-  action submitPassword
-    if not authBusy and username.trim() != "" and password != ""
+  action submit
+    if not authBusy and not busy and username.trim() != "" and password != ""
       authError = ""
-      send changedSession = passwordSession(username, password, creating)
+      send login = passwordSession(username, password, creating)
       password = ""
-  action submitGoogle
-    if googleAvailable and not authBusy
-      authError = ""
-      password = ""
-      send googleBrowser = openGoogleSession()
+  action googleLogin
+    if not authBusy and not busy
+      send googleSignIn = openGoogleSession()
   action cancelGoogle
-    if pending(googleBrowser)
-      send googleBrowser = cancelGoogleSession()
-  action googleBrowserFinished
-    if not appFeatures.ready or appFeatures.authentication
-      match googleBrowser
-        case some(result)
-          if result.error == ""
-            send changedSession = finishGoogleSession()
-          else
-            authError = result.error
-        case none
-          authError = "google-failed"
-  action logout
-    if not authBusy
-      authError = ""
-      send changedSession = signOut()
-  action follow(url: string)
-    nav = go(nav, url)
-  action like
-    liked = not liked
-  action retry
-    if waited + 1 >= wait
-      waited = 0
-      wait = min(wait * 2, 16)
-      refresh live
-    else
-      waited = waited + 1
-  action resetWait
-    wait = 1
-    waited = 0
+    send googleSignIn = cancelGoogleSession()
+  action browserDone
+    match googleSignIn
+      case some(reply)
+        authError = reply.error
+        if reply.error == ""
+          send login = finishGoogleSession()
+      case none
+        authError = "google-failed"
+  action signOutAccount
+    if not authBusy and not busy
+      send login = signOut()
+  action askDelete
+    showModal("deletion-dialog")
+  action dismissDelete
+    close("deletion-dialog")
+  action deleteAccount
+    if signedIn and not busy and not pending(removal)
+      send removal = removeAccount()
+  action removed
+    match removal
+      case some(reply)
+        if reply.error == ""
+          latest = none
+          signedIn = false
+          close("deletion-dialog")
+          name = ""
+          active = ""
+          outcome = ""
+          deleted = true
+          refresh journal
+        else
+          authError = reply.error
+          close("deletion-dialog")
+      case none
+        authError = "delete"
+        close("deletion-dialog")
+  action chooseLocale(locale: string)
+    setLocale(locale)
+  action choosePillar(value: string)
+    filter = value
+    active = ""
+  action search(value: string)
+    query = value
+    active = ""
+  action clearFilters
+    query = ""
+    filter = ""
+    active = ""
+  action toggleSort
+    sortTitle = not sortTitle
+  action selectGoal(key: string)
+    active = key
+    markerTitle = ""
+  action retryLoad
+    refresh journal
+  action startNew
+    editId = ""
+    editTitle = ""
+    editNote = ""
+    editPillar = filter == "" ? "health" : filter
+    showModal("goal-editor")
+  action startEdit(key: string, title: string, note: string, pillar: string)
+    editId = key
+    editTitle = title
+    editNote = note
+    editPillar = pillar
+    showModal("goal-editor")
+  action setTitle(value: string)
+    editTitle = value
+  action setNote(value: string)
+    editNote = value
+  action setPillar(value: string)
+    editPillar = value
+  action closeEditor
+    if not busy
+      close("goal-editor")
+  action saveEdit
+    if not busy and editTitle.trim() != ""
+      write("goal", editId, "", editTitle, editNote, editPillar, false)
+  action setMarker(value: string)
+    markerTitle = value
+  action addMarker(key: string)
+    if not busy and markerTitle.trim() != ""
+      write("milestone", key, "", markerTitle, "", "", false)
+  action askReset
+    showModal("reset-dialog")
+  action dismissReset
+    close("reset-dialog")
+  action reset
+    close("reset-dialog")
+    write("reset", "", "", "", "", "", false)
+  action write(kind: string, key: string, marker: string, title: string, note: string, pillar: string, done: bool)
+    if canWrite
+      if kind == "check"
+        haptic("selection")
+      outcome = ""
+      replay = kind
+      let stamp = `${source.device}-${floor(language.epochAtZero + performanceNow())}-${sequence}`
+      sequence = sequence + 1
+      let stableId = kind == "goal" and key == "" ? `goal-${stamp}` : key
+      let stableMarker = kind == "milestone" and marker == "" ? `marker-${stamp}` : marker
+      operationId = stableId
+      operationMarker = stableMarker
+      operationTitle = title
+      operationNote = note
+      operationPillar = pillar
+      operationDone = done
+      send saved = changeJournal(signedIn, kind, key, marker, title, note, pillar, done, formatDate(language.epochAtZero + performanceNow(), language.utcOffset, "iso"))
+  action retrySave
+    write(replay, operationId, operationMarker, operationTitle, operationNote, operationPillar, operationDone)
+  action updated
+    match saved
+      case some(result)
+        outcome = result.error
+        if result.error == ""
+          latest = some(result)
+          outcome = "saved"
+          if replay == "goal"
+            close("goal-editor")
+          if replay == "milestone"
+            markerTitle = ""
+          if replay == "reset" or replay == "remove"
+            active = ""
+          if replay == "check" and operationDone
+            haptic("success")
+      case none
+        outcome = "unavailable"
+
   view
-    main testId="root" navigationKey=`${top(nav).id}` navigate=follow width="100%" height="100%"
-      for e in stack(nav) key=e.id
-        // Keep the cover display's physical side controls clear in either direction.
-        column navigationKey=`${e.id}` navigationScroll="content" position="absolute" inset=0 display="flex" flex-direction="column" padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)"
-          header display="flex" align-items="center"
-            text (e.name == "pricing" ? t("billing.title") : appFeatures.consent and e.name == "consent" ? t("mcp.title") : appFeatures.credentials and e.name == "credentials" ? t("keys.title") : t("app.title")) role="heading" aria-level=1 flex=1
-            if e.name == "home"
-              button press=like aria-label=(liked ? t("app.unlike") : t("app.like")) testId="like"
-                image (liked ? "symbol:heart-fill" : "symbol:heart")
-          scroll id="content" flex=1 min-height=0 padding=16
-            column gap=12 align-items="flex-start"
-              if e.name == "home"
-                text t("app.greeting", name=t("app.name")) testId="greeting"
-                StoreUpdate()
-              if e.name != "pricing" and languages.length > 1
-                column class=LanguagePanel align-items="stretch" width="100%" max-width="26.25rem" box-sizing="border-box"
-                  select value=language.resolvedLocale change=chooseLanguage aria-label=t("language.picker", name=languageName) testId="language-picker"
-                    for choice in languages key=choice.tag
-                      option choice.label value=choice.tag
-                  button press=chooseLanguage("") testId="language-system"
-                    text t("language.system")
-              if e.name != "pricing" and appFeatures.authentication
-                column gap=10 width="100%" max-width="26.25rem"
-                  text (signedIn ? t("auth.account") : creating ? t("auth.createTitle") : t("auth.signIn")) role="heading" aria-level=2 font="-exact-title2"
-                  if authReady and signedIn
-                    text account testId="account-name"
-                    button press=logout disabled=authBusy testId="logout"
-                      text (pending(changedSession) ? t("auth.signingOut") : t("auth.signOut"))
-                  else if authReady
-                    input id="username" value=username input=editUsername autocomplete="username" placeholder=t("auth.username") aria-label=t("auth.username") testId="username" disabled=authChanging
-                    input id="password" type="password" value=password input=editPassword submit=submitPassword autocomplete=(creating ? "new-password" : "current-password") placeholder=t("auth.password") aria-label=t("auth.password") testId="password" disabled=authChanging
-                    if creating
-                      text t("auth.passwordHint") font="-exact-footnote" color="-exact-secondary-label"
-                    button press=submitPassword disabled=(authBusy or username.trim() == "" or password == "") buttonStyle="filled" testId="password-submit"
-                      text (creating ? t("auth.create") : t("auth.signIn"))
-                    button press=toggleCreate disabled=authChanging testId="toggle-create"
-                      text (creating ? t("auth.backToSignIn") : t("auth.createTitle"))
-                    if googleAvailable
-                      if pending(googleBrowser)
-                        button press=cancelGoogle testId="cancel-google"
-                          text t("auth.cancelGoogle")
-                      else
-                        button press=submitGoogle disabled=authBusy testId="google-sign-in"
-                          text t("auth.google")
-                  else if authError == ""
-                    text t("auth.checking") color="-exact-secondary-label"
-                  else
-                    button press=checkSession disabled=authBusy testId="retry-auth"
-                      text t("app.tryAgain")
-                  if authError != ""
-                    text authErrorText(authError) color="-exact-system-red" role="alert" testId="auth-error"
-              if e.name == "consent"
-                if appFeatures.consent and e.id == top(nav).id
-                  if searchParam(e, "request") == "" or searchParam(e, "error") == "1"
-                    text t("mcp.expired") role="alert"
-                  else if signedIn
-                    ConsentForm(requestId=searchParam(e, "request"), authBusy=authBusy)
-              else if e.name == "credentials"
-                if appFeatures.credentials and signedIn and e.id == top(nav).id
-                  ApiKeys(authBusy=authBusy)
-              else if e.name == "pricing"
-                if not appFeatures.payments and appFeatures.ready
-                  text t("billing.disabled") testId="billing-disabled"
-                else if e.id == top(nav).id
-                  if appFeatures.payments and authReady
-                    Pricing(signedIn=signedIn, authBusy=authBusy)
-                  else
-                    text t("app.loading") testId="billing-loading"
+    main class=Workspace id="journal-shell" testId="journal" width="100%" height="100%" position="relative"
+      head title=t("work.heading") robots="noindex"
+      if isAccount
+        column width="100%" height="100%"
+          header appearance="none" padding="12px 18px" gap=14 display="flex" align-items="center" background-color="surface.overlay"
+            link href=path("journal") testId="back-to-journal"
+              text t("work.today")
+            h1 class=Title font-size="1.4375rem"
+              text (page == "deletion" ? t("account.delete") : t("auth.account"))
+          scroll flex=1 min-height=0
+            column width="100%" max-width="38.75rem" margin-left="auto" margin-right="auto" padding=22 gap=18 box-sizing="border-box"
+              if deleted
+                text t("account.deleted") role="status" testId="deleted"
+              if page == "deletion"
+                text t("account.deleteInfo") class=Quiet
+              if not ready
+                text t("auth.checking") role="status"
+              else if signedIn
+                section class=Sheet display="flex" flex-direction="column"
+                  if pending(removal)
+                    text t("work.working") role="status"
+                  text name font-size="1.4375rem"
+                  text t("account.sync") class=Quiet
+                  button press=signOutAccount disabled=(authBusy or busy)
+                    text t("auth.signOut")
+                  button press=askReset disabled=busy
+                    text t("account.reset")
+                  button press=askDelete destructive=true disabled=(authBusy or busy) testId="delete-account"
+                    text t("account.delete")
+                if page == "credentials"
+                  Keyring(authBusy=authBusy)
+                if page == "consent" and request != ""
+                  ConnectionApproval(requestId=request, authBusy=authBusy)
               else
-                if appFeatures.credentials
-                  link href=path("credentials") testId="credentials-link"
-                    text t("keys.title")
-                if appFeatures.payments
-                  link href=path("pricing") testId="pricing-link"
-                    text t("billing.title")
+                section class=Sheet display="flex" flex-direction="column"
+                  h2 class=Title font-size="1.5rem"
+                    text (creating ? t("auth.createTitle") : t("auth.signIn"))
+                  text t("account.syncPrompt") class=Quiet
+                  input value=username input=typeUsername autocomplete="username" placeholder=t("auth.username") aria-label=t("auth.username") testId="username"
+                  input type="password" value=password input=typePassword submit=submit autocomplete=(creating ? "new-password" : "current-password") placeholder=t("auth.password") aria-label=t("auth.password") testId="password"
+                  if creating
+                    text t("auth.passwordHint") class=Quiet
+                  button press=submit disabled=(authBusy or busy or username.trim() == "" or password == "") buttonStyle="bordered-prominent" testId="password-submit"
+                    text (authBusy ? t("work.working") : creating ? t("auth.create") : t("auth.signIn"))
+                  button press=toggleCreate disabled=authBusy testId="toggle-create"
+                    text (creating ? t("auth.backToSignIn") : t("auth.createTitle"))
+                  if google
+                    if pending(googleSignIn)
+                      button press=cancelGoogle
+                        text t("auth.cancelGoogle")
+                    else
+                      button press=googleLogin disabled=authBusy
+                        text t("auth.google")
+              if authError != ""
+                text (authError == "delete" ? t("account.deleteFailed") : authErrorText(authError)) color="state.danger" role="alert" testId="account-error"
+                if authError == "session-check"
+                  button press=restore
+                    text t("work.retry")
+              section class=Sheet display="flex" flex-direction="column"
+                if ready and not signedIn
+                  button press=askReset disabled=(not canWrite)
+                    text t("account.reset")
+                select value=language.resolvedLocale change=chooseLocale aria-label=t("account.language")
+                  for choice in localeList.choices key=choice.tag
+                    option choice.label value=choice.tag
+                button press=chooseLocale("")
+                  text t("language.system")
+                StoreUpdate()
+      else
+        if wide
+          column id="journal-rail" width="14.75rem" position="absolute" top=0 bottom=0 left=0 padding=16 gap=8 background-color="surface.overlay" box-sizing="border-box"
+            row gap=8 align-items="center" padding=10
+              image "/assets/daymark.svg" width=28 height=28 alt=""
+              text t("brand") class=Title font-size="1.3125rem"
+            link href=path("journal") class=RailLink
+              text t("work.today")
+            button press=choosePillar("health") class=RailLink aria-pressed=(filter == "health")
+              text `${t("pill.health")} · ${source.goals.filter(g => g.pillar == "health").length}`
+            button press=choosePillar("wealth") class=RailLink aria-pressed=(filter == "wealth")
+              text `${t("pill.wealth")} · ${source.goals.filter(g => g.pillar == "wealth").length}`
+            button press=choosePillar("relationships") class=RailLink aria-pressed=(filter == "relationships")
+              text `${t("pill.relations")} · ${source.goals.filter(g => g.pillar == "relationships").length}`
+            link href=path("momentum") class=RailLink
+              text t("work.momentum")
+            link href=path("account") class=RailLink margin-top="auto"
+              text (signedIn ? name : t("auth.account"))
+            text t("work.plan", count=source.completed, total=source.goals.length) class=Quiet
+            view height=7 border-radius=4 background-color="border.subtle" overflow="hidden"
+              view height=7 width=`${source.goals.length == 0 ? 0 : source.completed * 100 / source.goals.length}%` background-color="accent.primary" border-radius=4
+        column testId="collection-pane" position="absolute" top=0 left=(wide ? "236px" : "0px") bottom=(laptop ? "calc(100% - env(viewport-segment-height 0 0))" : "0px") width=(book ? "env(viewport-segment-width 0 0)" : wide ? "calc(100% - 600px)" : "100%") padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" box-sizing="border-box" display=(page == "goal" and not wide and not book and not laptop ? "none" : "flex")
+          header appearance="none" background-color="surface.overlay" display="flex" align-items="center" gap=8 padding="8px 16px"
+            image "/assets/daymark.svg" width=27 height=27 alt=""
+            text t("work.heading") font-family="Sora" font-size="1.0rem" font-weight=650 flex=1
+            if wide
+              input type="search" value=query input=search placeholder=t("work.search") aria-label=t("work.search") testId="goal-search" min-width=0
+            button press=startNew disabled=(not canWrite) buttonStyle="bordered-prominent" testId="new-goal"
+              text t("work.add")
+          scroll flex=1 min-height=0
+            column padding=16 gap=14 id="journal-collection"
+              if not native and not signedIn
+                link href=path("account") testId="sync-account"
+                  text t("account.syncPrompt")
+              if status == "loading"
+                text t("work.loading") role="status" testId="loading"
+              else if status == "error"
+                column class=Sheet testId="journal-error"
+                  text t("work.loadFailed") role="alert"
+                  button press=retryLoad
+                    text t("work.retry")
+              else
+                column id="journal-intro" class=Sheet
+                  h1 class=Title font-size=(wide ? "2rem" : "1.625rem")
+                    text (page == "momentum" ? t("work.momentum") : t("work.todayTitle"))
+                  text (source.today == "" ? "2027" : source.today) class=Quiet font-family="Martian Mono"
+                  row gap=8 justify-content="space-around" flex-wrap="wrap" id="pillar-rings"
+                    PillarScore(pillar="health", score=source.health)
+                    PillarScore(pillar="wealth", score=source.wealth)
+                    PillarScore(pillar="relationships", score=source.relationships)
+                if wide
+                  KpiStrip(data=source)
+                if wide or page == "momentum" or laptop
+                  Momentum(days=source.week, count=source.weekly)
+                if page != "momentum" and not laptop
+                  row align-items="center" justify-content="space-between" gap=4
+                    h2 class=Title font-size="1.1875rem"
+                      text t("work.resolutions")
+                    if filter != "" or query != ""
+                      button press=clearFilters
+                        text t("work.all")
+                    button press=toggleSort aria-pressed=sortTitle
+                      text t("work.sort")
+                  if shown.length == 0
+                    column class=Sheet testId="empty-journal"
+                      text (source.goals.length == 0 ? t("work.empty") : t("work.filtered"))
+                      if source.goals.length == 0
+                        button press=startNew
+                          text t("work.add")
+                      else
+                        button press=clearFilters
+                          text t("work.clearSearch")
+                  for g in shown key=g.id
+                    row gap=12 align-items="center" class=Tonal testId=`goal-${g.id}` border-width=1 border-style="solid" border-color=(selected == g.id and showDetail ? "accent.primary" : "border.subtle")
+                      if wide or book
+                        button appearance="none" press=selectGoal(g.id) flex=1 min-width=0 text-align="start" aria-pressed=(selected == g.id)
+                          GoalLabel(goal=g)
+                      else
+                        link href=path("goal", g.id) appearance="none" flex=1 min-width=0
+                          GoalLabel(goal=g)
+                      button press=write("check", g.id, "", "", "", "", not g.done) aria-pressed=g.done aria-label=(g.done ? t("work.undoNamed", name=g.title) : t("work.checkNamed", name=g.title)) testId=`check-${g.id}` min-height=43 min-width=47 buttonStyle="bordered" disabled=(not canWrite or source.today == "")
+                        text (g.done ? "✓" : "+")
+              if busy or outcome != ""
+                SaveNotice(busy=busy, outcome=outcome, retry=retrySave)
+          if not wide and not laptop and page != "goal"
+            nav aria-label=t("work.tabs") display="flex" justify-content="space-around" padding="7px 8px" background-color="surface.overlay" backgroundMaterial=(native ? "glass" : "none")
+              link href=path("journal") class=RailLink
+                text t("work.today")
+              link href=path("momentum") class=RailLink
+                text t("work.momentum")
+              link href=path("account") class=RailLink
+                text t("auth.account")
+        if showDetail
+          column testId="inspector-pane" position="absolute" box-sizing="border-box" left=(book ? "env(viewport-segment-left 1 0)" : wide ? "calc(100% - 364px)" : "0px") top=(laptop ? "env(viewport-segment-top 0 1)" : "0px") bottom=0 width=(book ? "env(viewport-segment-width 1 0)" : wide ? "364px" : "100%") background-color="surface.raised" padding-left="var(--exact-safe-area-inset-left)" padding-right="var(--exact-safe-area-inset-right)" border-width=1 border-style="solid" border-color="border.subtle" backdrop-filter="blur(16px)"
+            header appearance="none" display="flex" align-items="center" padding="10px 14px" gap=10
+              if page == "goal" and not book and not wide
+                link href=path("journal") testId="goal-back"
+                  text t("work.today")
+              text t("work.details") class=Title font-size="1.0rem"
+            scroll flex=1 min-height=0
+              column padding=14 gap=14
+                if laptop and source.goals.length > 1
+                  row gap=6 flex-wrap="wrap"
+                    for g in source.goals key=g.id
+                      button press=selectGoal(g.id) aria-pressed=(selected == g.id)
+                        text g.title
+                match focus
+                  case some(g)
+                    text pillarName(g.pillar) class=Quiet font-family="Martian Mono"
+                    h2 class=Title font-size="1.4375rem"
+                      text g.title
+                    if g.note != ""
+                      text g.note class=Quiet
+                    text t("work.total", count=g.total) font-variant-numeric="tabular-nums"
+                    button press=write("check", g.id, "", "", "", "", not g.done) buttonStyle="bordered-prominent" disabled=(not canWrite or source.today == "") testId="detail-check" aria-pressed=g.done
+                      text (g.done ? t("work.undo") : t("work.check"))
+                    h3 class=Title font-size="1.0rem"
+                      text t("work.milestones")
+                    for marker in g.markers key=marker.id
+                      row class=Tonal align-items="center" gap=6
+                        button press=write("milestone", g.id, marker.id, marker.title, "", "", not marker.done) aria-pressed=marker.done disabled=busy min-width=0 flex=1 appearance="none" text-align="start"
+                          text `${marker.done ? "✓" : "○"}  ${marker.title}`
+                        button press=write("removeMilestone", g.id, marker.id, "", "", "", false) aria-label=t("work.removeMarker", name=marker.title) disabled=busy
+                          text "×"
+                    input value=markerTitle input=setMarker submit=addMarker(g.id) aria-label=t("work.marker") placeholder=t("work.marker") testId="marker-title"
+                    button press=addMarker(g.id) disabled=(markerTitle.trim() == "" or busy)
+                      text t("work.addMarker")
+                    button press=startEdit(g.id, g.title, g.note, g.pillar) disabled=busy
+                      text t("work.edit")
+                    button press=write("remove", g.id, "", "", "", "", false) destructive=true disabled=busy
+                      text t("work.remove")
+                  case none
+                    if status == "ready"
+                      text (id == "" ? t("work.select") : t("work.missing")) testId="missing-goal"
+                if busy or outcome != ""
+                  SaveNotice(busy=busy, outcome=outcome, retry=retrySave)
+      dialog id="goal-editor" aria-label=t("work.editDialog")
+        column padding=18 gap=12 min-width=260
+          h2 class=Title font-size="1.3125rem"
+            text (editId == "" ? t("work.add") : t("work.edit"))
+          input value=editTitle input=setTitle placeholder=t("work.title") aria-label=t("work.title") testId="goal-title"
+          textarea value=editNote input=setNote placeholder=t("work.note") aria-label=t("work.note") testId="goal-note"
+          select value=editPillar change=setPillar aria-label=t("work.pillar")
+            option t("pill.health") value="health"
+            option t("pill.wealth") value="wealth"
+            option t("pill.relations") value="relationships"
+          button press=saveEdit buttonStyle="bordered-prominent" disabled=(busy or editTitle.trim() == "") testId="goal-save"
+            text (busy ? t("work.working") : t("work.save"))
+          button press=closeEditor disabled=busy
+            text t("work.cancel")
+          if outcome != "" and outcome != "saved"
+            SaveNotice(busy=busy, outcome=outcome, retry=retrySave)
+      dialog id="deletion-dialog" role="alertdialog" aria-label=t("account.delete")
+        text t("account.deleteInfo")
+        button press=deleteAccount commandfor="deletion-dialog" command="close" destructive=true testId="confirm-delete"
+          text t("account.delete")
+        button commandfor="deletion-dialog" command="close"
+          text t("work.cancel")
+      dialog id="reset-dialog" role="alertdialog" aria-label=t("account.reset")
+        text t("account.resetInfo")
+        button press=reset commandfor="reset-dialog" command="close" destructive=true
+          text t("account.reset")
+        button commandfor="reset-dialog" command="close"
+          text t("work.cancel")
+
+component PillarScore
+  props
+    pillar: string
+    score: number
+  view
+    column gap=5 align-items="center"
+      Ring(percent=score, tone=pillarColor(pillar), diameter=67)
+      text pillarName(pillar) font-size="0.8125rem" font-weight=700
+
+component GoalLabel
+  props
+    goal: Goal
+  view
+    column gap=4 align-items="flex-start"
+      text goal.title font-weight=700
+      text `${pillarName(goal.pillar)} · ${goal.done ? t("work.done") : goal.total > 0 ? t("work.inProgress") : t("work.planned")}` font-size="0.75rem" color="ink.secondary"
+
+component KpiStrip
+  props
+    data: Journal
+  view
+    row gap=6 flex-wrap="wrap"
+      KpiTile(label=t("work.kpiToday"), count=data.completed, tone="chart.series1", points=data.todayPlot)
+      KpiTile(label=t("work.kpiWeek"), count=data.weekly, tone="chart.series2", points=data.weekPlot)
+      KpiTile(label=t("work.kpiGoals"), count=data.goals.length, tone="chart.series3", points=data.goalsPlot)
+      KpiTile(label=t("work.kpiMilestones"), count=data.reached, tone="chart.series4", points=data.milestonesPlot)
+
+component KpiTile
+  props
+    label: string
+    count: number
+    tone: string
+    points: string
+  view
+    column class=Tonal gap=4 flex=1 min-width="5rem"
+      text label class=Quiet
+      text `${count}` font-family="Sora" font-size="1.5rem" font-weight=650
+      svg width="100%" height=22 viewBox="0 0 76 26" aria-hidden="true"
+        polyline points=points fill="none" stroke=tone stroke-width=2 stroke-linecap="round" stroke-linejoin="round"
+
+component Momentum
+  props
+    days: Day[]
+    count: number
+  view
+    section class=Sheet display="flex" flex-direction="column" aria-label=t("work.momentum") testId="weekly-momentum"
+      h2 class=Title font-size="1.125rem"
+        text t("work.momentum")
+      text t("work.weekly", count=count) class=Quiet
+      row justify-content="space-between" gap=4 align-items="flex-end"
+        for day in days key=day.id
+          column align-items="center" gap=4 flex=1 min-width=0
+            text `${day.total}` font-size="0.75rem" font-variant-numeric="tabular-nums"
+            view height=day.height width="55%" max-width=30 background-color=(day.total > 0 ? "accent.primary" : "border.subtle") border-radius=7
+            text day.label font-size="0.6875rem" color="ink.secondary"
+
+component SaveNotice
+  props
+    busy: bool
+    outcome: string
+    retry: action
+  view
+    row gap=8 align-items="center" flex-wrap="wrap" aria-live="polite" testId="save-status"
+      text (busy ? t("work.working") : outcome == "saved" ? t("work.saved") : outcome == "not-found" ? t("work.missing") : outcome == "limit" ? t("work.limit") : outcome == "invalid" ? t("work.invalid") : t("work.saveFailed")) color=(busy or outcome == "saved" ? "ink.secondary" : "state.danger")
+      if not busy and outcome == "unavailable"
+        button press=retry
+          text t("work.retry")
+
+
+component SiteNav
+  view
+    header id="site-nav" appearance="none"
+      nav aria-label=t("nav.label")
+        link href="/" id="wordmark" appearance="none"
+          image "/assets/daymark.svg" width=33 height=33 alt=""
+          text t("brand")
+        row id="nav-links"
+          link href="/#pillars" appearance="none"
+            text t("nav.pillars")
+          link href="/#workflow" appearance="none"
+            text t("nav.flow")
+          link href="/#platforms" appearance="none"
+            text t("nav.platform")
+          link href="/#questions" appearance="none"
+            text t("nav.faq")
+        link href=path("journal") appearance="none" id="top-sign-in"
+          text t("nav.signin")
+        link href=path("journal") appearance="none" id="top-start"
+          text t("nav.start")
+
+component Ring
+  props
+    percent: number
+    tone: string
+    diameter: number
+  view
+    view width=diameter height=diameter position="relative" flex-shrink=0
+      svg width=diameter height=diameter viewBox="0 0 120 120" aria-hidden="true"
+        circle cx=60 cy=60 r=49 fill="none" stroke="border.subtle" stroke-width=8
+        circle cx=60 cy=60 r=49 fill="none" stroke=tone stroke-width=8 stroke-linecap="round" stroke-dasharray=`${max(0.01, percent * 3.079)} 308` transform="rotate(-90 60 60)"
+      row position="absolute" inset=0 justify-content="center" align-items="center"
+        text `${percent}%` font-family="Sora" font-size=(diameter > 100 ? 30 : 16) font-weight=700 font-variant-numeric="tabular-nums"
+
+component TryToday
+  props
+    marked: bool
+    streak: number
+    toggleMark: action
+  view
+    view id="hero-device" testId="live-checkin"
+      row id="device-top" align-items="center" justify-content="space-between"
+        image "/assets/daymark.svg" width=27 height=27 alt=""
+        text t("hero.device")
+        text "2027"
+      view id="device-ring"
+        Ring(percent=(marked ? 100 : 0), tone="chart.series1", diameter=148)
+        text t("hero.today")
+      view id="device-task"
+        text t("pill.health")
+        h3
+          text t("hero.task")
+        text t("hero.taskDescription")
+      button appearance="none" id="mark-today" testId="mark-today" press=toggleMark aria-pressed=marked
+        text (marked ? t("hero.undo") : t("hero.mark"))
+      text (marked ? t("hero.streakOn", count=streak) : t("hero.streakOff", count=streak)) id="streak-note" role="status" testId="streak-note"
+
+component SiteHome
+  props
+    marked: bool
+    streak: number
+    toggleMark: action
+  state rhythm = 0
+  state stone = 0
+  state question = -1
+  action chooseRhythm(value: number)
+    rhythm = value
+  action chooseStone(value: number)
+    stone = value
+  action toggleQuestion(value: number)
+    question = question == value ? -1 : value
+  view
+    view id="daymark-site" testId="page"
+      SiteNav()
+      main
+        head title=t("meta.home") description=t("meta.description") canonical="https://resolutions-v2-with-sol.disposabl.xyz/" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+        section id="hero" aria-labelledby="hero-title"
+          view id="hero-grid"
+            view id="hero-copy"
+              text t("hero.kicker") id="hero-kicker"
+              h1 id="hero-title"
+                text t("hero.title")
+                text t("hero.titleAccent") id="hero-accent"
+              p
+                text t("hero.description")
+              row id="hero-actions"
+                link href=path("journal") appearance="none" id="hero-start"
+                  text t("hero.open")
+                link href="#workflow" appearance="none" id="hero-how"
+                  text t("hero.how")
+            view id="hero-instrument"
+              view id="orbit-a" aria-hidden="true"
+              view id="orbit-b" aria-hidden="true"
+              TryToday(marked=marked, streak=streak, toggleMark=toggleMark)
+        section id="facts" aria-label=t("facts.label")
+          view id="fact-grid"
+            view
+              p
+                text t("facts.n0")
+              p
+                text t("facts.d0")
+            view
+              p
+                text t("facts.n1")
+              p
+                text t("facts.d1")
+            view
+              p
+                text t("facts.n2")
+              p
+                text t("facts.d2")
+            view
+              p
+                text t("facts.n3")
+              p
+                text t("facts.d3")
+        section id="pillars" aria-labelledby="pillars-title"
+          view id="pillar-intro"
+            p id="pillars-kicker"
+              text t("pill.kicker")
+            h2 id="pillars-title"
+              text t("pill.title")
+            p
+              text t("pill.intro")
+          view id="bento"
+            article id="tile-health"
+              p
+                text t("bento.0.label")
+              h3
+                text t("bento.0.title")
+              p
+                text t("bento.0.body")
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                path d="M2 110 C39 108 53 108 70 96 S96 48 113 52 S139 100 159 91 S185 42 214 29 S252 42 278 16" stroke="chart.series1" fill="none" stroke-width=4 stroke-linecap="round"
+                circle cx=214 cy=29 r=8 fill="chart.series1"
+                circle cx=214 cy=29 r=17 fill="none" stroke="chart.series1" opacity=0.5
+            article id="tile-wealth"
+              p
+                text t("bento.1.label")
+              h3
+                text t("bento.1.title")
+              p
+                text t("bento.1.body")
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                rect x=20 y=92 width=40 height=34 rx=8 fill="chart.series2" opacity=0.32
+                rect x=84 y=72 width=40 height=54 rx=8 fill="chart.series2" opacity=0.48
+                rect x=148 y=52 width=40 height=74 rx=8 fill="chart.series2" opacity=0.68
+                rect x=212 y=24 width=40 height=102 rx=8 fill="chart.series2"
+                path d="M20 78 L80 56 L145 40 L220 9" stroke="chart.series2" fill="none" stroke-width=2 stroke-dasharray="5 8"
+            article id="tile-people"
+              p
+                text t("bento.2.label")
+              h3
+                text t("bento.2.title")
+              p
+                text t("bento.2.body")
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                path d="M60 100 Q112 6 161 78 T264 34 M20 49 Q85 137 161 78" fill="none" stroke="chart.series3" stroke-width=2 stroke-dasharray="5 7"
+                circle cx=65 cy=94 r=24 fill="chart.series3" opacity=0.4
+                circle cx=161 cy=78 r=34 fill="chart.series3" opacity=0.8
+                circle cx=257 cy=34 r=18 fill="chart.series3"
+                circle cx=161 cy=78 r=8 fill="ink.on-panel"
+            article id="tile-week"
+              p
+                text t("bento.3.label")
+              h3
+                text t("bento.3.title")
+              p
+                text t("bento.3.body")
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                path d="M18 105 H262 M18 78 H262 M18 51 H262 M18 24 H262" stroke="chart.series4" opacity=0.22
+                path d="M18 99 L59 92 L99 75 L140 87 L180 62 L221 56 L262 25" stroke="chart.series4" fill="none" stroke-width=4 stroke-linecap="round" stroke-linejoin="round"
+                circle cx=262 cy=25 r=7 fill="chart.series4"
+            article id="tile-mark"
+              p
+                text t("bento.4.label")
+              h3
+                text t("bento.4.title")
+              p
+                text t("bento.4.body")
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                path d="M25 100 Q105 100 143 64 T255 30" stroke="chart.series1" stroke-width=3 fill="none" stroke-dasharray="5 7"
+                circle cx=44 cy=100 r=13 stroke="chart.series1" fill="none" stroke-width=2
+                circle cx=143 cy=64 r=17 stroke="chart.series1" fill="none" stroke-width=2
+                circle cx=244 cy=31 r=22 fill="chart.series1"
+                path d="m234 31 7 7 13 -14" fill="none" stroke="panel.dark" stroke-width=3 stroke-linecap="round"
+        section id="workflow" aria-labelledby="workflow-title"
+          h2 id="workflow-title"
+            text t("flow.title")
+          svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+            path d="M28 68 C60 27 102 108 136 63 S204 25 252 68" stroke="chart.series3" stroke-width=2 fill="none" stroke-dasharray="4 6"
+            circle cx=28 cy=68 r=12 fill="chart.series1"
+            circle cx=101 cy=74 r=12 fill="chart.series2"
+            circle cx=177 cy=42 r=12 fill="chart.series3"
+            circle cx=252 cy=68 r=12 fill="chart.series4"
+          view id="workflow-steps"
+            view
+              h3
+                text t("flow.t0")
+              p
+                text t("flow.d0")
+            view
+              h3
+                text t("flow.t1")
+              p
+                text t("flow.d1")
+            view
+              h3
+                text t("flow.t2")
+              p
+                text t("flow.d2")
+            view
+              h3
+                text t("flow.t3")
+              p
+                text t("flow.d3")
+        section id="rhythm" aria-labelledby="rhythm-title"
+          view
+            p
+              text t("rhythm.k")
+            h2 id="rhythm-title"
+              text t("rhythm.title")
+            p
+              text t("rhythm.desc")
+          view id="rhythm-card"
+            row id="rhythm-buttons"
+              button appearance="none" press=chooseRhythm(0) aria-pressed=(rhythm == 0)
+                text t("pill.health")
+              button appearance="none" press=chooseRhythm(1) aria-pressed=(rhythm == 1)
+                text t("pill.wealth")
+              button appearance="none" press=chooseRhythm(2) aria-pressed=(rhythm == 2)
+                text t("pill.relations")
+            if rhythm == 0
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                path d="M2 110 C39 108 53 108 70 96 S96 48 113 52 S139 100 159 91 S185 42 214 29 S252 42 278 16" stroke="chart.series1" fill="none" stroke-width=4 stroke-linecap="round"
+                circle cx=214 cy=29 r=8 fill="chart.series1"
+                circle cx=214 cy=29 r=17 fill="none" stroke="chart.series1" opacity=0.5
+              p
+                text t("rhythm.caption0")
+            else if rhythm == 1
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                rect x=20 y=92 width=40 height=34 rx=8 fill="chart.series2" opacity=0.32
+                rect x=84 y=72 width=40 height=54 rx=8 fill="chart.series2" opacity=0.48
+                rect x=148 y=52 width=40 height=74 rx=8 fill="chart.series2" opacity=0.68
+                rect x=212 y=24 width=40 height=102 rx=8 fill="chart.series2"
+                path d="M20 78 L80 56 L145 40 L220 9" stroke="chart.series2" fill="none" stroke-width=2 stroke-dasharray="5 8"
+              p
+                text t("rhythm.caption1")
+            else if rhythm == 2
+              svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+                path d="M60 100 Q112 6 161 78 T264 34 M20 49 Q85 137 161 78" fill="none" stroke="chart.series3" stroke-width=2 stroke-dasharray="5 7"
+                circle cx=65 cy=94 r=24 fill="chart.series3" opacity=0.4
+                circle cx=161 cy=78 r=34 fill="chart.series3" opacity=0.8
+                circle cx=257 cy=34 r=18 fill="chart.series3"
+                circle cx=161 cy=78 r=8 fill="ink.on-panel"
+              p
+                text t("rhythm.caption2")
+        section id="milestones" aria-labelledby="milestone-title"
+          view
+            p
+              text t("mile.k")
+            h2 id="milestone-title"
+              text t("mile.title")
+            p
+              text t("mile.desc")
+          view id="milestone-card"
+            button appearance="none" press=chooseStone(0) aria-pressed=(stone == 0)
+              text t("mile.button0")
+            if stone == 0
+              p
+                text t("mile.summary0")
+            button appearance="none" press=chooseStone(1) aria-pressed=(stone == 1)
+              text t("mile.button1")
+            if stone == 1
+              p
+                text t("mile.summary1")
+            button appearance="none" press=chooseStone(2) aria-pressed=(stone == 2)
+              text t("mile.button2")
+            if stone == 2
+              p
+                text t("mile.summary2")
+        section id="platforms" aria-labelledby="platforms-title"
+          view
+            h2 id="platforms-title"
+              text t("platform.title")
+            p
+              text t("platform.desc")
+            link href=path("docs") appearance="none"
+              text t("platform.action")
+          svg width="100%" height=150 viewBox="0 0 280 135" aria-hidden="true"
+            rect x=40 y=12 width=136 height=93 rx=9 fill="none" stroke="chart.series2" stroke-width=2
+            path d="M26 117 H190 M58 38 H153 M58 53 H118 M58 69 H130" stroke="chart.series2" stroke-width=2 stroke-linecap="round"
+            rect x=188 y=28 width=52 height=87 rx=10 fill="panel.dark" stroke="chart.series3" stroke-width=2
+            circle cx=214 cy=73 r=13 fill="none" stroke="chart.series1" stroke-width=3
+        section id="comparison" aria-labelledby="comparison-title"
+          h2 id="comparison-title"
+            text t("compare.title")
+          p
+            text t("compare.description")
+          view id="comparison-scroll"
+            table
+              caption
+                text t("compare.caption")
+              thead
+                tr
+                  th scope="col"
+                    text t("compare.h0")
+                  th scope="col"
+                    text t("compare.h1")
+                  th scope="col"
+                    text t("compare.h2")
+                  th scope="col"
+                    text t("compare.h3")
+                  th scope="col"
+                    text t("compare.h4")
+                  th scope="col"
+                    text t("compare.h5")
+                  th scope="col"
+                    text t("compare.h6")
+              tbody
+                tr
+                  th scope="row"
+                    text t("compare.c00")
+                  td
+                    text t("compare.c01")
+                  td
+                    text t("compare.c02")
+                  td
+                    text t("compare.c03")
+                  td
+                    text t("compare.c04")
+                  td
+                    text t("compare.c05")
+                  td
+                    text t("compare.c06")
+                tr
+                  th scope="row"
+                    text t("compare.c10")
+                  td
+                    text t("compare.c11")
+                  td
+                    text t("compare.c12")
+                  td
+                    text t("compare.c13")
+                  td
+                    text t("compare.c14")
+                  td
+                    text t("compare.c15")
+                  td
+                    text t("compare.c16")
+                tr
+                  th scope="row"
+                    text t("compare.c20")
+                  td
+                    text t("compare.c21")
+                  td
+                    text t("compare.c22")
+                  td
+                    text t("compare.c23")
+                  td
+                    text t("compare.c24")
+                  td
+                    text t("compare.c25")
+                  td
+                    text t("compare.c26")
+                tr
+                  th scope="row"
+                    text t("compare.c30")
+                  td
+                    text t("compare.c31")
+                  td
+                    text t("compare.c32")
+                  td
+                    text t("compare.c33")
+                  td
+                    text t("compare.c34")
+                  td
+                    text t("compare.c35")
+                  td
+                    text t("compare.c36")
+                tr
+                  th scope="row"
+                    text t("compare.c40")
+                  td
+                    text t("compare.c41")
+                  td
+                    text t("compare.c42")
+                  td
+                    text t("compare.c43")
+                  td
+                    text t("compare.c44")
+                  td
+                    text t("compare.c45")
+                  td
+                    text t("compare.c46")
+                tr
+                  th scope="row"
+                    text t("compare.c50")
+                  td
+                    text t("compare.c51")
+                  td
+                    text t("compare.c52")
+                  td
+                    text t("compare.c53")
+                  td
+                    text t("compare.c54")
+                  td
+                    text t("compare.c55")
+                  td
+                    text t("compare.c56")
+          nav id="compare-sources" aria-label=t("compare.sources")
+            link href="https://streaks.app/" appearance="none"
+              text t("compare.h3")
+            link href="https://loophabits.org/" appearance="none"
+              text t("compare.h4")
+            link href="https://github.com/HabitRPG/habitica" appearance="none"
+              text t("compare.h5")
+        section id="questions" aria-labelledby="questions-title"
+          h2 id="questions-title"
+            text t("faq.title")
+          view
+            button appearance="none" press=toggleQuestion(0) aria-expanded=(question == 0)
+              text t("faq.q0")
+            p display=(question == 0 ? "block" : "none")
+              text t("faq.a0")
+          view
+            button appearance="none" press=toggleQuestion(1) aria-expanded=(question == 1)
+              text t("faq.q1")
+            p display=(question == 1 ? "block" : "none")
+              text t("faq.a1")
+          view
+            button appearance="none" press=toggleQuestion(2) aria-expanded=(question == 2)
+              text t("faq.q2")
+            p display=(question == 2 ? "block" : "none")
+              text t("faq.a2")
+          view
+            button appearance="none" press=toggleQuestion(3) aria-expanded=(question == 3)
+              text t("faq.q3")
+            p display=(question == 3 ? "block" : "none")
+              text t("faq.a3")
+        section id="cta" aria-labelledby="cta-title"
+          h2 id="cta-title"
+            text t("cta.title")
+          p
+            text t("cta.desc")
+          link href=path("journal") appearance="none"
+            text t("cta.go")
+      SiteFooter()
+
+component SiteFooter
+  view
+    footer id="site-footer" appearance="none"
+      view
+        h2
+          text t("footer.brand")
+        p
+          text t("footer.blurb")
+        p
+          text t("footer.status")
+      view
+        h2
+          text t("footer.head0")
+        link href="/#pillars" appearance="none"
+          text t("footer.link00")
+        link href="/#workflow" appearance="none"
+          text t("footer.link01")
+        link href=path("pricing") appearance="none"
+          text t("footer.link02")
+      view
+        h2
+          text t("footer.head1")
+        link href=path("docs") appearance="none"
+          text t("footer.link10")
+        link href=path("compare") appearance="none"
+          text t("footer.link11")
+        link href=path("changelog") appearance="none"
+          text t("footer.link12")
+      view
+        h2
+          text t("footer.head2")
+        link href=path("journal") appearance="none"
+          text t("footer.link20")
+        link href=path("privacy") appearance="none"
+          text t("footer.link21")
+        link href=path("deletion") appearance="none"
+          text t("footer.link22")
+
 
 component StoreUpdate
   resource store = storeUpdateStatus() as shape StoreUpdateStatus else empty()
@@ -340,7 +1263,7 @@ component StoreUpdate
               text t("storeUpdate.failed") role="alert" testId="store-update-error"
         case none
 
-component ConsentForm
+component ConnectionApproval
   props
     requestId: string
     authBusy: bool
@@ -371,7 +1294,7 @@ component ConsentForm
           button press=decideConsent("approve") disabled=(busy) buttonStyle="filled" testId="mcp-approve"
             text t("mcp.allow")
 
-component ApiKeys
+component Keyring
   props
     authBusy: bool
   resource credentials = listCredentials() as shape Credentials
@@ -436,61 +1359,90 @@ component ApiKeys
               button press=revokeKey(connection.id) disabled=(busy) aria-label=t("keys.revokeNamed", name=connection.name)
                 text t("keys.revoke")
 
-component Pricing
+
+component PublicPage
   props
-    signedIn: bool
-    authBusy: bool
-  resource billing = loadBilling(signedIn) as shape Billing else empty()
-  mutation billingReply as shape Checkout then finishBilling
-  mutation billingNavigation as shape Ok
-  derive canBuy = signedIn and billing.web and not authBusy and not pending(billingReply) and not pending(billingNavigation)
-  action refreshBilling
-    refresh billing
-  action selectOffer(offer: string)
-    if canBuy and (offer != "monthly" or not billing.monthlyActive)
-      send billingReply = startBilling("checkout", offer)
-  action showBillingPortal
-    if canBuy
-      send billingReply = startBilling("portal", "")
-  action finishBilling
-    let url = match billingReply { case some(result) => result.url, case none => "" }
-    if signedIn and url != ""
-      send billingNavigation = openBilling(url)
+    page: string
   view
-    column gap=16 width="100%" max-width="36rem" margin-left="auto" margin-right="auto"
-      if failed(billingReply) or failed(billingNavigation)
-        text t("billing.error") role="alert" testId="billing-error"
-      if failed(billing)
-        text t("billing.error") role="alert" testId="billing-error"
-        button press=refreshBilling
-          text t("app.tryAgain")
-      else if billing.mode == "off"
-        text t("billing.disabled") testId="billing-disabled"
-      else if billing.mode == ""
-        text t("app.loading") testId="billing-loading"
-      else
-        if billing.mode == "test"
-          text t("billing.preview") color="-exact-secondary-label" testId="billing-preview"
-        if not signedIn
-          link href=path("home") testId="billing-sign-in"
-            text t("billing.signIn")
-        else
-          match billing.credits
-            case some(balance)
-              text t("billing.balance", count=formatNumber(balance, "decimal")) testId="credit-balance"
-            case none
-              text t("app.loading")
-          if match billing.planId { case some(plan) => plan != "", case none => false }
-            text t("billing.active") testId="monthly-active"
-          if not billing.web and billing.managedOnWeb
-            text t("billing.managedOnWeb") color="-exact-secondary-label" testId="billing-managed-on-web"
-        if billing.web
-          button press=selectOffer("monthly") disabled=(not canBuy or billing.monthlyActive) testId="monthly"
-            text t("billing.monthlyOffer", count=formatNumber(billing.monthlyCredits, "decimal"), price=formatNumber(billing.monthlyAmount, "currency", "USD"))
-          button press=selectOffer("topup") disabled=(not canBuy) testId="topup"
-            text t("billing.topupOffer", count=formatNumber(billing.topupCredits, "decimal"), price=formatNumber(billing.topupAmount, "currency", "USD"))
-          if signedIn
-            button press=showBillingPortal disabled=(not canBuy) testId="manage-billing"
-              text t("billing.manage")
-        else if not billing.managedOnWeb
-          text t("billing.storeUnavailable") color="-exact-secondary-label"
+    view id="static-page"
+      SiteNav()
+      main
+        if page == "pricing"
+          head title=t("public.pricing.title") description=t("public.pricing.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/pricing" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.pricing.title")
+          p
+            text t("public.pricing.detail")
+          link href=path("journal") id="static-action" appearance="none"
+            text t("public.pricing.go")
+        else if page == "docs"
+          head title=t("public.docs.title") description=t("public.docs.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/docs" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.docs.title")
+          p
+            text t("public.docs.detail")
+          link href=path("journal") id="static-action" appearance="none"
+            text t("public.docs.go")
+          link href=path("webGuide")
+            text t("docs.link.webGuide")
+          link href=path("iosGuide")
+            text t("docs.link.iosGuide")
+          link href=path("androidGuide")
+            text t("docs.link.androidGuide")
+        else if page == "webGuide"
+          head title=t("public.webGuide.title") description=t("public.webGuide.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/docs/web" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.webGuide.title")
+          p
+            text t("public.webGuide.detail")
+          link href=path("journal") id="static-action" appearance="none"
+            text t("public.webGuide.go")
+        else if page == "iosGuide"
+          head title=t("public.iosGuide.title") description=t("public.iosGuide.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/docs/ios" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.iosGuide.title")
+          p
+            text t("public.iosGuide.detail")
+          link href="https://www.disposabl.dev" id="static-action" appearance="none"
+            text t("public.iosGuide.go")
+        else if page == "androidGuide"
+          head title=t("public.androidGuide.title") description=t("public.androidGuide.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/docs/android" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.androidGuide.title")
+          p
+            text t("public.androidGuide.detail")
+          link href="https://www.disposabl.dev" id="static-action" appearance="none"
+            text t("public.androidGuide.go")
+        else if page == "compare"
+          head title=t("public.compare.title") description=t("public.compare.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/compare/habit-apps" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.compare.title")
+          p
+            text t("public.compare.detail")
+          link href=path("home") + "#comparison" id="static-action" appearance="none"
+            text t("public.compare.go")
+        else if page == "changelog"
+          head title=t("public.changelog.title") description=t("public.changelog.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/changelog" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.changelog.title")
+          p
+            text t("public.changelog.detail")
+          link href=path("journal") id="static-action" appearance="none"
+            text t("public.changelog.go")
+        else if page == "privacy"
+          head title=t("public.privacy.title") description=t("public.privacy.detail") canonical="https://resolutions-v2-with-sol.disposabl.xyz/privacy" image="https://resolutions-v2-with-sol.disposabl.xyz/assets/share.png"
+          h1
+            text t("public.privacy.title")
+          p
+            text t("public.privacy.detail")
+          link href=path("deletion") id="static-action" appearance="none"
+            text t("public.privacy.go")
+        else if page == "notfound"
+          head title=t("public.notfound.title") description=t("public.notfound.detail") status=404
+          h1
+            text t("public.notfound.title")
+          p
+            text t("public.notfound.detail")
+          link href=path("home") id="static-action" appearance="none"
+            text t("public.notfound.go")
+      SiteFooter()

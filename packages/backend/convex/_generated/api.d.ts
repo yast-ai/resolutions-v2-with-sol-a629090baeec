@@ -12,6 +12,8 @@ import type * as app from "../app.js";
 import type * as auth from "../auth.js";
 import type * as billing_index from "../billing/index.js";
 import type * as http from "../http.js";
+import type * as journal from "../journal.js";
+import type * as journalValues from "../journalValues.js";
 import type * as mcp from "../mcp.js";
 
 import type {
@@ -25,6 +27,8 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   "billing/index": typeof billing_index;
   http: typeof http;
+  journal: typeof journal;
+  journalValues: typeof journalValues;
   mcp: typeof mcp;
 }>;
 

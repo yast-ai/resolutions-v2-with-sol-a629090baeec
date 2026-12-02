@@ -1,22 +1,22 @@
 {
   "$schema": ".exact/checkout/scripts/app.schema.json",
-  "name": "resolutions-v2-with-sol",
-  "short_name": "resolutions-v2-with-sol",
+  "name": "2027 Resolutions (With Skills v2 - Sol)",
+  "short_name": "Daymark",
   "id": "dev.disposabl.app.aresolutionsv2withsol781b0ce8",
   "start_url": "/",
   "display": "standalone",
   "env": [
-    "CONVEX_ORIGIN",
     "CONVEX_SITE_ORIGIN"
   ],
   "app": {
     "id": "dev.disposabl.app.aresolutionsv2withsol781b0ce8",
-    "name": "resolutions-v2-with-sol"
+    "name": "2027 Resolutions (With Skills v2 - Sol)",
+    "origin": "https://resolutions-v2-with-sol.disposabl.xyz"
   },
   "variants": {
     "preview": {
       "idSuffix": ".preview",
-      "name": "resolutions-v2-with-sol Preview"
+      "name": "Daymark Preview"
     }
   },
   "host": {
@@ -26,6 +26,40 @@
           "script": {
             "src": "/assets/platform-web.js?v=2",
             "defer": true
+          }
+        },
+        {
+          "link": {
+            "rel": "stylesheet",
+            "href": "/assets/daymark.css"
+          }
+        },
+        {
+          "script": {
+            "type": "application/ld+json",
+            "text": {
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "Organization",
+                  "name": "Daymark",
+                  "url": "https://resolutions-v2-with-sol.disposabl.xyz/"
+                },
+                {
+                  "@type": "SoftwareApplication",
+                  "name": "Daymark",
+                  "applicationCategory": "LifestyleApplication",
+                  "operatingSystem": "Web, Android, iOS",
+                  "url": "https://resolutions-v2-with-sol.disposabl.xyz/",
+                  "description": "A personal 2027 resolution journal for health, wealth, and relationships.",
+                  "offers": {
+                    "@type": "Offer",
+                    "price": "0",
+                    "priceCurrency": "USD"
+                  }
+                }
+              ]
+            }
           }
         }
       ]
