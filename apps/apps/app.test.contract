@@ -7,6 +7,7 @@ test "the public check-in updates the streak and can be undone" on web
 
 test "the local journal opens with resolutions and updates today" on web
   at "/journal"
+  clock +2
   clock data
   expect tree has "journal"
   expect tree has "goal-starter-1"

@@ -146,3 +146,56 @@ html{text-size-adjust:100%;scroll-behavior:smooth}
 #comparison table{min-width:950px}
 #compare-sources{display:flex;flex-wrap:wrap;gap:18px;margin-top:6px}
 #compare-sources a{color:var(--accent)!important;text-underline-offset:4px;display:inline-flex!important;align-items:center}
+#daymark-site #hero-title{line-height:1.15!important}
+#daymark-site #hero-actions a,#site-nav a{overflow-wrap:anywhere;white-space:normal}
+#daymark-site #hero-copy,#daymark-site #hero-actions>*{min-width:0}
+#site-footer,#site-nav nav{min-width:0}
+#comparison-scroll-note{display:none}
+#rhythm-card{border-radius:18px 32px 18px 18px}
+#milestone-card{border-radius:20px;border-left:4px solid var(--accent);background:light-dark(#fbf7ff,#24273e)}
+#journal-shell{--action:light-dark(#a93349,#ff9c9f);--action-text:light-dark(#fff,#28182c)}
+#journal-shell,#journal-shell *{font-family:var(--sans)!important}
+#journal-shell :is(h1,h2,h3),#journal-shell :is(h1,h2,h3)>*,#journal-shell #journal-rail>div:first-child{font-family:var(--display)!important}
+#journal-shell a{color:var(--accent)!important;text-underline-offset:4px}
+#journal-shell :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px}
+#journal-shell :is(button,input,textarea,select){border-radius:12px!important}
+#journal-shell :is(input,textarea,select){background-color:var(--sheet)!important;color:var(--text)!important;border:1px solid var(--line)!important;min-width:0}
+#journal-shell :is(input,textarea)::placeholder{color:var(--muted)!important;opacity:.9}
+#journal-shell :is([data-testid=new-goal],[data-testid=detail-check],[data-testid=password-submit],[data-testid=goal-save]){background:var(--action)!important;color:var(--action-text)!important;border:0!important;font-weight:800;min-height:46px;padding:7px 16px}
+#journal-shell [data-testid^=check-]{border:1px solid var(--line)!important;border-radius:50%!important;font-size:1.25rem;color:var(--accent)!important;flex-shrink:0;background:var(--sheet)!important}
+#journal-shell [data-testid^=check-][aria-pressed=true]{background:var(--action)!important;color:var(--action-text)!important}
+#journal-shell [data-testid=collection-pane]>header{flex-wrap:wrap!important}
+#journal-shell [data-testid=collection-pane]>header img{flex-shrink:0}
+#journal-shell #journal-rail{padding:16px 13px!important;background:light-dark(#edf1fe,#202943)!important;border-inline-end:1px solid var(--line);gap:7px!important}
+#journal-shell #journal-rail :is(a,button){color:var(--text)!important;display:flex!important;align-items:center;justify-content:flex-start!important;text-align:start!important;text-decoration:none;font-weight:650;min-height:39px;padding:4px 11px}
+#journal-shell #journal-rail button[aria-pressed=true]{background:var(--sheet)!important;color:var(--accent)!important}
+#journal-shell #journal-rail button[aria-pressed]>*{text-align:start!important}
+#journal-shell #journal-collection{gap:10px!important}
+#journal-shell #journal-intro{border:1px solid var(--line);background:radial-gradient(ellipse at 100% 2%,light-dark(#f3e7fc,#453348),transparent 74%),var(--sheet);box-shadow:0 12px 27px -23px #12214983}
+#journal-shell #journal-intro h1{line-height:1.26!important;color:var(--text);letter-spacing:-.045em}
+#journal-shell #journal-intro>div[data-exact-text]{font-family:var(--mono)!important;letter-spacing:.04em;font-size:.72rem!important}
+#journal-shell #pillar-rings>div{min-width:0}
+#journal-shell [data-testid^=goal-]{background-color:var(--sheet);border-radius:16px;min-width:0}
+#journal-shell [data-testid^=goal-] :is(button,a){min-width:0}
+#journal-shell [data-testid^=goal-] :is(button,a) div{overflow-wrap:anywhere}
+#journal-shell [data-testid^=goal-] :is([aria-pressed=true]):not([data-testid^=check-]){color:var(--accent)!important}
+#journal-shell [data-testid=weekly-momentum]{order:10}
+#journal-shell [data-testid=inspector-pane]{box-shadow:-12px 0 36px -28px #07122380;background-color:light-dark(#fff,#1c253d)}
+#journal-shell [data-testid=inspector-pane] header{background-color:light-dark(#eef2fe,#242e48)}
+#journal-shell nav a{color:var(--text)!important;text-decoration:none;display:flex!important;align-items:center;justify-content:center;font-weight:700}
+@media(min-width:1000px){
+ #journal-shell #journal-intro{display:grid!important;grid-template-columns:minmax(165px,1fr) minmax(250px,1.35fr);column-gap:20px!important;align-items:center}
+ #journal-shell #journal-intro h1{grid-column:1;grid-row:1}
+ #journal-shell #journal-intro>div[data-exact-text]{grid-column:1;grid-row:2}
+ #journal-shell #pillar-rings{grid-column:2;grid-row:1 / span 2}
+ #journal-shell #journal-kpis>div{padding:8px 10px!important}
+}
+@media(max-width:630px){
+ #daymark-site #hero-title{line-height:1.16!important}
+ #journal-shell [data-testid=collection-pane] header{padding-inline:12px!important}
+ #journal-shell [data-testid=collection-pane] header>div[data-exact-text]{font-size:.92rem!important}
+ #comparison-scroll-note{display:block;font-size:14px;margin:0 0 8px!important;color:var(--muted)}
+ #comparison-scroll{box-shadow:inset -8px 0 12px -10px var(--muted)}
+}
+#hero-device #device-ring circle:nth-child(2){transition:stroke-dasharray .36s cubic-bezier(.2,.9,.28,1)}
+@media(prefers-reduced-motion:reduce){#hero-device #device-ring circle:nth-child(2){transition:none}}

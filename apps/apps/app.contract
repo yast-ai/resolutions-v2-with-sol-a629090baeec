@@ -689,7 +689,7 @@ component KpiStrip
   props
     data: Journal
   view
-    row gap=6 flex-wrap="wrap"
+    row id="journal-kpis" gap=6 flex-wrap="wrap"
       KpiTile(label=t("work.kpiToday"), count=data.completed, tone="chart.series1", points=data.todayPlot)
       KpiTile(label=t("work.kpiWeek"), count=data.weekly, tone="chart.series2", points=data.weekPlot)
       KpiTile(label=t("work.kpiGoals"), count=data.goals.length, tone="chart.series3", points=data.goalsPlot)
@@ -753,7 +753,7 @@ component SiteNav
             text t("nav.platform")
           link href="/#questions" appearance="none"
             text t("nav.faq")
-        link href=path("journal") appearance="none" id="top-sign-in"
+        link href=path("account") appearance="none" id="top-sign-in"
           text t("nav.signin")
         link href=path("journal") appearance="none" id="top-start"
           text t("nav.start")
@@ -769,7 +769,7 @@ component Ring
         circle cx=60 cy=60 r=49 fill="none" stroke="border.subtle" stroke-width=8
         circle cx=60 cy=60 r=49 fill="none" stroke=tone stroke-width=8 stroke-linecap="round" stroke-dasharray=`${max(0.01, percent * 3.079)} 308` transform="rotate(-90 60 60)"
       row position="absolute" inset=0 justify-content="center" align-items="center"
-        text `${percent}%` font-family="Sora" font-size=(diameter > 100 ? 30 : 16) font-weight=700 font-variant-numeric="tabular-nums"
+        text `${percent}%` font-family="Sora" font-size=(diameter > 100 ? "1.875rem" : "1rem") font-weight=700 font-variant-numeric="tabular-nums"
 
 component TryToday
   props
@@ -1036,6 +1036,8 @@ component SiteHome
             text t("compare.title")
           p
             text t("compare.description")
+          p id="comparison-scroll-note"
+            text t("compare.scroll")
           view id="comparison-scroll"
             table
               caption
@@ -1217,7 +1219,7 @@ component SiteFooter
       view
         h2
           text t("footer.head2")
-        link href=path("journal") appearance="none"
+        link href=path("account") appearance="none"
           text t("footer.link20")
         link href=path("privacy") appearance="none"
           text t("footer.link21")
