@@ -39,30 +39,39 @@ const journal = httpAction(async (ctx, request) => {
   }
 });
 
-// Exact builds private client routes into the journal shell. Serve that shell
-// only for actual journal URLs, so unknown public URLs return an HTTP 404.
-const shell = httpAction(async (ctx, request) => {
+const builtPages = [
+  "/pricing", "/docs", "/docs/web", "/docs/ios", "/docs/android",
+  "/compare/habit-apps", "/changelog", "/privacy",
+];
+
+// Exact writes public documents to route/index.html and client routes into
+// one shell. A missing URL should use the static host's actual HTTP 404.
+const document = httpAction(async (ctx, request) => {
   const pathname = new URL(request.url).pathname;
   if (pathname.startsWith("/journal/goal/") && !/^\/journal\/goal\/[a-zA-Z0-9-]{1,80}$/.test(pathname)) {
     return new Response("Not found", { status: 404 });
   }
+  const publicPage = builtPages.includes(pathname);
   const asset = await ctx.runQuery(components.staticHosting.lib.resolveAssetForHttp, {
-    path: "/shell.html",
+    path: publicPage ? pathname + "/index.html" : "/shell.html",
     spaFallback: false,
   });
   const stored = asset?.appStorageId ? await ctx.storage.get(asset.appStorageId) : null;
   const upstream = asset?.storageUrl && !stored ? await fetch(asset.storageUrl).catch(() => null) : null;
   const body = stored ?? (upstream?.ok ? upstream.body : null);
-  if (!body) return new Response("Daymark is preparing the journal.", { status: 503 });
+  if (!body) return new Response("Daymark is preparing this page.", { status: 503 });
   return new Response(body, {
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": publicPage ? "public, max-age=60, must-revalidate" : "no-store",
+    },
   });
 });
 
-for (const path of ["/journal", "/journal/momentum", "/journal/account", "/delete-account"]) {
-  http.route({ path, method: "GET", handler: shell });
+for (const path of [...builtPages, "/journal", "/journal/momentum", "/journal/account", "/delete-account"]) {
+  http.route({ path, method: "GET", handler: document });
 }
-http.route({ pathPrefix: "/journal/goal/", method: "GET", handler: shell });
+http.route({ pathPrefix: "/journal/goal/", method: "GET", handler: document });
 http.route({ path: "/api/journal/web", method: "POST", handler: journal });
 http.route({ path: "/api/journal/native", method: "POST", handler: journal });
 http.route({ path: "/llms.txt", method: "GET", handler: httpAction(async (_ctx, request) =>
